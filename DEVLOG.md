@@ -13,14 +13,17 @@ _Updated 2026-12-12_
   rides about 25 s however he taps. If that feels short, lengthen the body.
   The 60 fps reading was taken before the body got 1.6× longer, so it needs
   re-reading, especially in a boost.
-- **Open:**
-  - The spiral decision is still unanswered: helix, corkscrew, or one of
-    each. Don't start hills until he answers.
-  - He says the creature "doesn't really look like a stegosaurus" yet; to
-    revisit later.
-- **Next:** hills and spirals once he decides, then phase 3 (~Dec 19): the
-  living intro, the finish celebration and his voice recordings, which
-  haven't arrived in `recordings/` yet.
+- **Decided (spiral):** the spiral is the TAIL, curled up. The ride climbs
+  to the coil, then spirals DOWN through it, and the coil loosens as you
+  descend until the last stretch to the finish is straight. That's a
+  descending helix whose turns widen (not a corkscrew; the floor stays down).
+  The climb could be the high arched back over the hips, which would also
+  help it look like a stegosaurus. His note "doesn't really look like a
+  stegosaurus" is still open.
+- **Next:** build the climb and the uncurling tail (see the 12 Dec phase 1
+  entry for which pieces won't follow a sloped track on their own). Then
+  phase 3 (~Dec 19): the living intro, the finish celebration and his
+  voice recordings, which he'll add to `recordings/` later this week.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
