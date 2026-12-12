@@ -7,6 +7,14 @@ browser, with its stills in `images/`.
 **These stay private.** No family photos or reference pictures are embedded;
 the stills are all from the game.
 
+- **[The climb and the coiled tail](2026-12-12-climb-and-coiled-tail.html)** — 12 December 2026  
+  Source artifact: <https://claude.ai/artifact/8hRexSFJgVmTz4wFD7cfSD> (private)  
+  The creature rebuilt to look like a stegosaurus: before/after portraits, the
+  arched back with giant plates, belly, legs and the tail coil the ride spirals
+  down. Asks for phone frame rates over the plates and a decision on how hard
+  the tail spins.  
+  *Game stills only.*
+
 - **[Phase 2: the train and the pick screen](2026-12-12-phase-2-the-train-and-the-pick-screen.html)** — 12 December 2026  
   Source artifact: <https://claude.ai/artifact/V5AgqTNn6tXU4vRMjTL8mP> (private)  
   The pick-a-vehicle screen and swoop, a ride in the train, the car touch-ups and

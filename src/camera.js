@@ -11,6 +11,17 @@ import * as THREE from 'three';
 // Each vehicle sets how high the camera rides (the train is taller, so the
 // camera sits higher to see over its roof), and swoopFrom() glides it in from
 // wherever it was — the pick screen — instead of jumping.
+// how far to shift the view toward the outside of a turn (curvature: + = left)
+// for a line of sight `d` long. A straight sight line of length d on a turn of
+// radius R cuts the corner by d²/8R; cam.turnSwing says how much of that to
+// undo. The camera rides high, where the A-frame is narrow, so it moves only
+// a little and the point it looks at (down low, where there's room) moves the
+// rest: returns [camera shift, look-point shift]. See cam.turnSwing in config.
+export const bendLean = (curvature, d, cam) => {
+  const lean = ((-curvature * d * d) / 8) * cam.turnSwing;
+  return [lean * cam.turnSwingCam, lean * cam.turnSwingLook];
+};
+
 export class TunnelCam {
   constructor(camera, track, cfg) {
     this.camera = camera;
@@ -21,6 +32,7 @@ export class TunnelCam {
     this._look = new THREE.Vector3();
     this._tmp = new THREE.Vector3();
     this.lx = 0;
+    this.bend = 0;
     this.boost = 0;
     this.shakeT = 0;
     this.shakeAmp = 0;
@@ -50,7 +62,7 @@ export class TunnelCam {
 
   shake(amp) { this.shakeAmp = Math.max(this.shakeAmp, amp); this.shakeT = 0.35; }
 
-  reset() { this.finishK = 0; this.orbit = 0; this.boost = 0; this.lx = 0; this.swoopDur = 0; this.swoopT = 0; }
+  reset() { this.finishK = 0; this.orbit = 0; this.boost = 0; this.lx = 0; this.bend = 0; this.swoopDur = 0; this.swoopT = 0; }
 
   update(dt, rider) {
     const c = this.c, k = Math.min(1, dt * c.damp);
@@ -58,8 +70,13 @@ export class TunnelCam {
     this.lx += (-rider.lane * c.follow - this.lx) * k;
 
     const back = c.dist + this.boost * this.cfg.boost.pullBack;
-    this.track.toWorld(rider.s - back, this.lx, this.height + this.boost * 0.12, this._pos);
-    this.track.toWorld(rider.s + c.lookAhead, -rider.lane * 0.5, this.lookUp, this._look);
+    // in a tight turn (the coiled tail) a straight line of sight cuts the
+    // corner toward the inside wall; shift the view out of the turn by half
+    // that much, so it runs down the middle of the tunnel instead
+    this.bend += (this.track.curvature(rider.s) - this.bend) * k;
+    const [leanCam, leanLook] = bendLean(this.bend, back + c.lookAhead, c);
+    this.track.toWorld(rider.s - back, this.lx + leanCam, this.height + this.boost * 0.12, this._pos);
+    this.track.toWorld(rider.s + c.lookAhead, -rider.lane * 0.5 + leanLook, this.lookUp, this._look);
 
     // past the finish: swing round in front of the car and look back at it,
     // with the creature's tail behind it

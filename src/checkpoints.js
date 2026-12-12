@@ -159,7 +159,10 @@ export class Course {
         set.build(scene);
         set.mesh.renderOrder = 1;
         this.sets.push(set);
-        this.walls.set(it, { set, nd, pieces, burst: false });
+        // the floor the pieces land on: the tunnel floor at the wall, sloping
+        // with the track (the creature's back climbs and its tail drops)
+        const floor = { y: track.elevation(it.s), grade: Math.tan(track.pitch(it.s)), at: nd.position.clone(), h: track.heading(it.s) };
+        this.walls.set(it, { set, nd, pieces, burst: false, floor });
       } else {
         const mat = new THREE.MeshBasicMaterial({
           map: chevronArt(), transparent: true, depthWrite: false,
@@ -263,8 +266,10 @@ export class Course {
         p.life += dt;
         p.vel.y -= GRAV * dt;
         p.nd.position.addScaledVector(p.vel, dt);
-        if (p.nd.position.y < 0.12) {
-          p.nd.position.y = 0.12;
+        const f = w.floor, ahead = (p.nd.position.x - f.at.x) * Math.sin(f.h) + (p.nd.position.z - f.at.z) * Math.cos(f.h);
+        const fy = f.y + f.grade * ahead + 0.12;
+        if (p.nd.position.y < fy) {
+          p.nd.position.y = fy;
           p.vel.y = Math.abs(p.vel.y) * 0.35;
           p.vel.x *= 0.7; p.vel.z *= 0.7;
           p.spin.multiplyScalar(0.6);

@@ -1,19 +1,28 @@
 import * as THREE from 'three';
-import { TileSet, place, seeded, colorPicker, TILE } from '../tiles.js';
+import { TileSet, place, seeded, colorPicker, TILE, WARM, COOL } from '../tiles.js';
+import { SKULL_K } from '../track.js';
 
-// The stegosaurus, built the way the real one on the rug was: square tiles
-// leaning together into an A-frame tunnel, triangle "plates" standing along
-// the ridge. Here it has a head (skull, raised upper jaw with teeth, a lower
-// jaw lying on the floor with a pink tongue, two eyes), four stubby legs and
-// a raised tail ending in spikes that the car drives out underneath.
+// The stegosaurus — not the flat one on the rug any more, but the one it is
+// in a kid's head. The ride tunnel is still the rug's A-frame of square tiles
+// (so it fits the car exactly as before), but around it:
+//   - the back ARCHES up from a low head to the hips, ~24 m in the air;
+//   - a deep BELLY hangs under the body between the legs, so from outside
+//     it is a big, deep-chested animal, not a hose;
+//   - HUGE diamond PLATES stand in two staggered rows along the spine —
+//     small at the neck, towering over the hips, shrinking down the tail;
+//   - four PILLAR LEGS reach the ground, the back ones much longer;
+//   - the TAIL curls round and round down to the ground, and ends in four
+//     big SPIKES (the "thagomizer") that he drives out between.
+// Plates are warm colors (yellow/orange/red/pink) and the body cool
+// (blue/teal/sky/purple), so the outline reads from far off.
 //
-// Phase 1: it is already in its "mouth open, head down" pose and only
+// Phase 1–2: the head is in its "mouth open, head down" pose and the body only
 // breathes; the intro (roar, jaw opening, head lowering) arrives in Phase 3,
 // which is why the jaw is its own rig node.
 
 const D = THREE.MathUtils.degToRad;
 const SQRT3_2 = Math.sqrt(3) / 2;
-const HEAD_K = 1.45;       // the skull is a size up from the neck
+const HEAD_K = SKULL_K;     // the skull is a size up from the neck
 const MOUTH_OPEN = D(4);   // upper jaw tilt: ~4° is open wide, −26° is shut
 
 // The tunnel's cross-section — the rider uses this to keep the car inside.
@@ -24,6 +33,30 @@ export function stegoShape(cfg) {
 }
 
 const fract = (x) => x - Math.floor(x);
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// Where the big pieces go, as pure numbers (the smoke test checks them
+// against the track: no leg may stand where the coiled tail runs).
+//   plate(s): how tall the back plate at s is
+//   belly(s): how far the belly hangs below the tunnel floor at s
+//   legs: [{ s, side, w, top }] — top = how high the leg reaches
+export function stegoPlan(track, cfg) {
+  const st = cfg.stego, m = track.marks;
+  const big = st.plates, bodyStart = m.mouth + 2 * st.tile * SKULL_K;
+  const plate = (s) => {
+    if (s < m.coilStart) return 2 + (big - 2) * smooth(bodyStart + 4, m.hips - 30, s);
+    return Math.max(1.2, big * Math.exp(-(s - m.coilStart) / 32)); // shrinking fast down the tail
+  };
+  const sF = m.climb + 0.3 * (m.hips - m.climb), sH = m.hips - 18;
+  const belly = (s) => {
+    const bump = smooth(sF - 30, sF + 10, s) * (1 - smooth(sH, m.coilStart + 6, s));
+    return Math.max(0, Math.min(st.belly * bump, track.elevation(s) - 2.2)); // never touching the ground
+  };
+  const legs = [];
+  for (const [s, w] of [[sF, 5.2], [sH, 7]])
+    for (const side of [1, -1]) legs.push({ s, side, w, top: track.elevation(s) });
+  return { plate, belly, legs, sF, sH };
+}
 
 export function buildStego(scene, track, cfg) {
   const shape = stegoShape(cfg);
@@ -67,25 +100,51 @@ export function buildStego(scene, track, cfg) {
     prev = { ...prev, l: cl, r: cr, f: cf };
   }
 
-  // ---- body: the neck onward, normal size ---------------------------------
+  // ---- body: the neck onward, the ride-tunnel size all the way ------------
+  const plan = stegoPlan(track, cfg);
+  const cool = colorPicker(seeded(12), COOL), warm = colorPicker(seeded(13), WARM);
   const bodyStart = m.mouth + skullLen;
   const n = Math.round((m.bodyEnd - bodyStart) / T);
   const segLen = (m.bodyEnd - bodyStart) / n;
   const segs = [];
+  const KUP = 1.35; // plates are diamonds stretched a bit taller than wide
+  const _M = new THREE.Matrix4(), _R = new THREE.Matrix4(), _S = new THREE.Matrix4();
+  // a diamond plate standing on the ridge, `h` tall, leaning out to one side
+  const plateAt = (nd, h, side, color, s, inset = 0) => {
+    const a = h / (KUP * Math.SQRT2);            // the square tile's side
+    const tilt = -side * 0.2;                     // lean out, like the real rows
+    const hh = h / 2;
+    const m4 = new THREE.Matrix4()
+      .makeTranslation(side * (0.25 + Math.sin(0.2) * hh) + side * inset, H - 0.35 + Math.cos(0.2) * hh, 0)
+      .multiply(_R.makeRotationZ(tilt))
+      .multiply(_M.makeRotationY(Math.PI / 2))
+      .multiply(_S.makeScale(1, KUP, 1))
+      .multiply(new THREE.Matrix4().makeRotationZ(Math.PI / 4))
+      .multiply(new THREE.Matrix4().makeScale(a, a, 1));
+    sq.add(nd, m4, color, s);
+  };
   for (let i = 0; i < n; i++) {
     const s = bodyStart + (i + 0.5) * segLen;
     const nd = node(s);
     // on a bend the outside edge has farther to go; stretch to close the gap
     const stretch = 1 + Math.abs(track.curvature(s)) * b;
-    const cl = pick([prev.l]), cr = pick([prev.r, cl]), cf = pick([prev.f, cl, cr]);
+    const cl = cool([prev.l]), cr = cool([prev.r, cl]), cf = pick([prev.f, cl, cr]);
     aframe(nd, 1, cl, cr, { len: segLen, floor: cf, stretch, s });
-    // plates: two staggered rows up the ridge, small at the neck, biggest
-    // over the hips, small again toward the tail
-    const u = i / (n - 1);
-    const size = T * (0.3 + 0.64 * Math.exp(-(((u - 0.45) / 0.3) ** 2)));
+    // the belly: two big panels hanging from the floor edges to a keel below
+    const d = plan.belly(s);
+    if (d > 0.4) {
+      const slant = Math.hypot(b, d), rollB = Math.PI / 2 - Math.atan2(d, b);
+      const cb = cool([cl, cr]);
+      for (const side of [1, -1])
+        sq.add(nd, place({ x: side * b / 2, y: -d / 2, yaw: Math.PI / 2, roll: -side * rollB, size: slant, sx: (segLen * stretch) / slant }), cb, s);
+    }
+    // plates: two staggered rows up the spine, each a warm diamond with a
+    // smaller one of another color inside it on the big ones
+    const h = plan.plate(s);
     const side = i % 2 ? 1 : -1;
-    const cp = pick([prev.p]);
-    tri.add(nd, place({ x: side * 0.16, y: H - 0.12, yaw: Math.PI / 2, roll: side * 0.2, size }), cp, s);
+    const cp = warm([prev.p]);
+    plateAt(nd, h, side, cp, s);
+    if (h > 6) plateAt(nd, h * 0.55, side, warm([cp]), s, 0.06);
     prev = { l: cl, r: cr, f: cf, p: cp };
     segs.push({ nd, s, i });
   }
@@ -159,39 +218,37 @@ export function buildStego(scene, track, cfg) {
     eyes.push(eye);
   }
 
-  // ---- legs: stubby tile columns just outside the walls -----------------
-  for (const u of [0.16, 0.7]) {
-    const s = m.mouth + u * cfg.stego.bodyLength;
-    const nd = node(s);
-    for (const side of [1, -1]) {
-      const w = 1.7, h = 1.7, cx = side * (b + 0.95), col = pick();
-      sq.add(nd, place({ x: cx, y: h / 2, z: w / 2, size: w, sy: h / w }), col, s);
-      sq.add(nd, place({ x: cx, y: h / 2, z: -w / 2, size: w, sy: h / w }), col, s);
-      sq.add(nd, place({ x: cx + w / 2, y: h / 2, yaw: Math.PI / 2, size: w, sy: h / w }), col, s);
-      sq.add(nd, place({ x: cx - w / 2, y: h / 2, yaw: Math.PI / 2, size: w, sy: h / w }), col, s);
-      sq.add(nd, place({ x: cx, y: h, pitch: -Math.PI / 2, size: w }), col, s);
+  // ---- legs: pillars of stacked tiles from the body down to the ground ----
+  // (standing straight up in the world, not tipped with the slope)
+  const legCol = colorPicker(seeded(14), [TILE.purple, TILE.blue, TILE.teal]);
+  for (const L of plan.legs) {
+    const nd = new THREE.Object3D();
+    track.toWorld(L.s, L.side * (b + L.w / 2 - 0.9), 0, nd.position);
+    nd.position.y = 0;
+    nd.rotation.y = track.heading(L.s);
+    root.add(nd);
+    const w = L.w, top = L.top + 0.3, levels = Math.max(1, Math.round(top / w)), lh = top / levels;
+    for (let k = 0; k < levels; k++) {
+      const y = (k + 0.5) * lh, col = legCol();
+      for (const [x, z, yaw] of [[0, w / 2, 0], [0, -w / 2, 0], [w / 2, 0, Math.PI / 2], [-w / 2, 0, Math.PI / 2]])
+        sq.add(nd, place({ x, y, z, yaw, size: w, sy: lh / w }), col, L.s);
     }
+    // a foot: three white toes poking out the front
+    for (const tx of [-w * 0.3, 0, w * 0.3])
+      tri.add(nd, place({ x: tx, y: 0.02, z: w / 2 + 0.05, pitch: -Math.PI / 2, size: w * 0.32 }), TILE.white, L.s);
   }
 
-  // ---- tail: lifts off the back and rises, so the car exits underneath ---
-  const tailSegs = [];
-  let z = 0, sc = 0.46;
-  for (let k = 0; k < 10; k++) {
-    sc = 0.46 * (1 - 0.075 * k);
-    const len = T * sc;
-    const zc = z + len / 2;
-    const nd = node(m.bodyEnd + zc);
-    nd.position.y = 1.95 + 0.1 * zc + 0.0035 * zc * zc;
-    nd.rotateX(-Math.atan(0.1 + 0.007 * zc)); // tip the segment up to follow the rise
-    aframe(nd, sc, pick(), pick(), { len, s: m.bodyEnd + zc });
-    tailSegs.push(nd);
-    z += len * 0.97;
+  // ---- the tail's spikes: two pairs at the very tip, splayed up and out ----
+  for (const [ds, len] of [[5, 12], [13, 10]]) {
+    const st = m.bodyEnd - ds;
+    const nd = node(st);
+    for (const side of [1, -1]) {
+      const roll = -side * D(48), base = len * 0.3, sy = len / (base * SQRT3_2);
+      // two crossed triangles make a spike that reads from every side
+      tri.add(nd, place({ x: side * 0.5, y: H - 0.6, roll, size: base, sy }), ds < 10 ? TILE.white : TILE.yellow, st);
+      tri.add(nd, place({ x: side * 0.5, y: H - 0.6, yaw: Math.PI / 2, roll, size: base, sy }), ds < 10 ? TILE.white : TILE.yellow, st);
+    }
   }
-  // the spikes at the end of the tail, splayed out
-  const tip = tailSegs[tailSegs.length - 1];
-  for (const [side, zz] of [[1, -0.35], [-1, -0.35], [1, 0.45], [-1, 0.45]])
-    tri.add(tip, place({ x: side * 0.2, y: sc * H * 0.85, z: zz, yaw: Math.PI / 2, roll: side * D(60), size: 1.7 }),
-      zz < 0 ? TILE.white : TILE.yellow, m.bodyEnd + z);
 
   root.updateMatrixWorld(true);
   sq.build(scene);
@@ -240,7 +297,7 @@ export function buildStego(scene, track, cfg) {
   }
 
   return {
-    root, shape, segs, head, jaw, eyes, tailSegs, sq, tri, update,
+    root, shape, segs, head, jaw, eyes, plan, sq, tri, update,
     flash(s, t, k = 1) { pulses.push({ s, t0: t, k }); },
   };
 }

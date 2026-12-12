@@ -109,5 +109,6 @@ export class Rider {
     this.track.toWorld(this.s, -this.lane, 0, this.pos);
     // nose turns a little into the weave
     this.yaw = this.track.heading(this.s) - Math.atan2(this.laneVel, Math.max(this.speed, 3)) * 0.9;
+    this.pitch = this.track.pitch(this.s); // nose up the climbs, down the coil
   }
 }

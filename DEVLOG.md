@@ -3,27 +3,21 @@
 ## Now
 _Updated 2026-12-12_
 
-- **Works:** pick the blue car or the train, then ride the stegosaurus. The
-  pick screen has a trap door for the vehicle he didn't choose and a "You
-  selected TRAIN/CAR" banner. Both vehicles ride it, with engine sounds and
-  boost speed lines. Joseph played it on the phone: 60 fps, sound working,
-  "selection looks better, length felt good, boost looks good".
-- **Just changed, not yet tried on the phone:** taps now carry farther (one
-  tap rolls about 7 m) and the tap sounds last about a second. This makes
-  rides about 25 s however he taps. If that feels short, lengthen the body.
-  The 60 fps reading was taken before the body got 1.6× longer, so it needs
-  re-reading, especially in a boost.
-- **Decided (spiral):** the spiral is the TAIL, curled up. The ride climbs
-  to the coil, then spirals DOWN through it, and the coil loosens as you
-  descend until the last stretch to the finish is straight. That's a
-  descending helix whose turns widen (not a corkscrew; the floor stays down).
-  The climb could be the high arched back over the hips, which would also
-  help it look like a stegosaurus. His note "doesn't really look like a
-  stegosaurus" is still open.
-- **Next:** build the climb and the uncurling tail (see the 12 Dec phase 1
-  entry for which pieces won't follow a sloped track on their own). Then
-  phase 3 (~Dec 19): the living intro, the finish celebration and his
-  voice recordings, which he'll add to `recordings/` later this week.
+- **Works:** pick the blue car or the train, then ride a creature that now
+  looks like a stegosaurus: up its arched, plated back to 24 m, over the
+  hips, three times round its coiled tail, and out the straight tip. All
+  tests and six replayed rides pass. Review page:
+  https://claude.ai/artifact/8hRexSFJgVmTz4wFD7cfSD (private).
+- **Not yet tried on the phone:** the whole new shape. Two things only the
+  phone can answer: does it hold 60 fps with the giant see-through plates
+  overhead (read `?debug` on the pick screen, at about 200 m and in the
+  finish orbit), and is the boosted spin into the tightest loop fun or too
+  much? If too much: let the boost run out before the coil, or loosen it
+  (`coilTight`/`coilLoose`), as laid out on the review page. The one-tap
+  distance and longer tap sounds from earlier today are also still untried.
+- **Next:** Joseph's phone check and spin decision, then phase 3 (~Dec 19):
+  the living intro, the finish celebration and his voice recordings, which
+  he'll add to `recordings/` later this week.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
@@ -97,3 +91,26 @@ sinking vehicle reads as falling through. The doors slide apart rather than
 swinging down, because a flap swinging below the floor would vanish at once.
 The banner sits top-middle, so it doesn't cover the vehicles.
 
+## 2026-12-12 — the climb and the coiled tail
+The old creature was a 600+ m tube lying flat, which reads as a snake however
+it's dressed. So the length went into the tail instead: three loops winding
+down from a 16 m turn to a 36 m one, about 465 m of the 740. The body is now
+short and arched, with a belly, plates up to 20 m tall, pillar legs and tail
+spikes. The track is laid out as real 3D distance (heading + slope), so
+everything placed "at s" still lines up on the slopes.
+
+The tail drop is shaped (1−u)^5 because ^3 let the first loop pass only 6 m
+under the base of the tail. The climb rises fast off the neck so the height
+shows early. I swung the body 28° right at the neck so the pick screen sees
+the plated back beside the head; at 17° it hid behind the head again.
+
+In the tight loops a straight line of sight cuts across the bend into the
+inner wall. So the view shifts toward the outside of the turn, but mostly at
+the spot it aims at: the camera rides high, where the A-frame is narrow, and
+moving the camera itself the full amount clipped the train's camera into the
+wall (`cam.turnSwing*`). A new test checks the whole line of sight stays
+inside the tunnel.
+
+Not verified: GPU load from the big translucent plates (headless counts draw
+calls, not overdraw), and whether about 170°/s of boosted spin at the top of
+the coil is fun for a toddler.

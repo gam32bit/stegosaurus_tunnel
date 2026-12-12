@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stego: now it looks like a stegosaurus</title>
+<meta name="claude:search" content="A progress review for a toddler tunnel-racing game through a stegosaurus made of see-through magnetic tiles. Before-and-after views show the creature rebuilt with an arched back, giant plates, legs and a coiled tail that the ride spirals down, plus phone-sized ride stills, steps for a phone check, and one decision about how fast the tail coil spins.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0f17;--band:#151826;--ink:#eef0f8;--dim:#a9aec4;--yellow:#f7c531;--blue:#3b6ee0;--pink:#f27aaa;--teal:#1eb3a4;--orange:#f2871c;--purple:#9a5cd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(34px,6vw,52px)}
+h2{font-size:clamp(26px,4vw,36px)}
+h3{font-size:20px;margin-bottom:.3em}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--yellow)}
+code{font-size:.92em;background:#ffffff14;padding:.1em .35em;border-radius:5px;overflow-wrap:anywhere}
+section{padding:56px 20px}
+.in{max-width:1180px;margin:0 auto}
+.tiles{height:14px;background:linear-gradient(90deg,var(--yellow) 0 12.5%,var(--orange) 0 25%,#e5412c 0 37.5%,var(--pink) 0 50%,var(--purple) 0 62.5%,var(--blue) 0 75%,var(--teal) 0 87.5%,#6bc6ef 0)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.hero .sub{color:var(--dim);font-size:15px;margin-bottom:14px}
+.lead{font-size:19px}
+.ask{background:var(--yellow);color:#17140a;border-radius:14px;padding:18px 22px;margin-top:22px}
+.ask p{margin:0}
+.ask b{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px}
+.phone{justify-self:center;width:min(330px,100%);border:10px solid #23273a;border-radius:34px;overflow:hidden;background:#000;box-shadow:0 30px 80px #3b6ee055}
+.phone img{display:block;width:100%;height:auto}
+.blue{background:var(--blue);color:#fff}
+.blue code{background:#ffffff26}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+ol,ul{margin:0;padding-left:1.3em}
+li{margin:0 0 .55em}
+.blue li::marker{color:var(--yellow);font-weight:700}
+.note{font-size:15px;opacity:.9}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin-top:26px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:14px;border:2px solid #ffffff1a}
+figcaption{font-size:15px;line-height:1.4;margin-top:8px;color:var(--dim)}
+figcaption b{display:block;color:var(--ink);font-family:Fredoka,sans-serif;font-weight:500;font-size:17px}
+.band{background:var(--band)}
+.bars{margin:24px 0 8px;max-width:760px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:14px;align-items:center;margin-bottom:12px}
+.row span{font-size:15px}
+.bar{height:34px;border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-weight:700;font-size:15px;color:#111}
+.opts{display:grid;gap:14px;margin-top:22px}
+.opt{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) minmax(0,1fr);gap:18px;padding:16px 18px;border-radius:12px;background:#ffffff0d}
+.opt.rec{background:#f7c53124;outline:2px solid var(--yellow)}
+.opt h3{margin:0}
+.opt small{display:block;color:var(--dim);font-size:13px;margin-bottom:2px}
+.tag{display:inline-block;background:var(--yellow);color:#17140a;font-size:13px;font-weight:700;border-radius:20px;padding:1px 10px;margin-top:6px}
+.ok li::marker{content:"✓  ";color:var(--teal)}
+.no li::marker{content:"?  ";color:var(--pink);font-weight:700}
+footer{padding:28px 20px 48px;color:var(--dim);font-size:14px}
+@media(max-width:760px){
+  .hero .in,.two{grid-template-columns:minmax(0,1fr)}
+  .opt{grid-template-columns:minmax(0,1fr);gap:6px}
+  .row{grid-template-columns:minmax(0,1fr);gap:4px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  section{padding:40px 16px}
+}
+
+.check{background:#ffffff12;border-radius:14px;padding:18px 22px;margin-top:18px}
+.check ol{margin-top:6px}
+.say{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.say span{background:var(--yellow);color:#17140a;font-weight:700;border-radius:20px;padding:3px 12px;font-size:15px}
+.studio{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;margin-top:22px}
+.lists{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin-top:8px}
+@media(max-width:760px){.lists{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.hero .in{grid-template-columns:minmax(0,1fr);gap:28px}
+.hero h1{max-width:20ch}
+.pair{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:22px}
+.pair figure img{border-radius:12px}
+.hero-pic img{display:block;width:100%;height:auto;border-radius:18px;border:2px solid #ffffff1a;box-shadow:0 30px 80px #f2871c33}
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:26px}
+@media(max-width:1000px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.route{display:flex;height:46px;border-radius:10px;overflow:hidden;margin:22px 0 10px;max-width:900px}
+.route div{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#111;white-space:nowrap;overflow:hidden;padding:0 4px}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 20px;max-width:900px;font-size:15px}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:22px}
+.num{background:#ffffff0d;border-radius:12px;padding:14px 16px}
+.num big{display:block;font-family:Fredoka,sans-serif;font-weight:600;font-size:30px;line-height:1.1;color:var(--yellow)}
+.num code{font-size:13px}
+.num span{display:block;font-size:15px;margin-top:4px}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:22px;max-width:560px}
+</style>
+</head>
+<body>
+<div class="tiles"></div>
+<section class="hero"><div class="in">
+  <div>
+    <p class="sub">Stego · climb and coiled tail · 12 December 2026</p>
+    <h1>It looks like a stegosaurus now: up the back, round and round down the tail</h1>
+    <p class="lead">The ride climbs the creature’s arched back to 24 m, rolls over the hips, then spirals three times down its coiled tail, which uncurls so the last stretch runs straight to the finish. Giant warm plates run down the spine, a belly hangs underneath, four pillar legs hold it up and a cluster of big spikes stands at the tip of the tail.</p>
+    <div class="ask"><p><b>Two things only your phone can tell us.</b> Is it still smooth with the giant plates overhead, and is the spin down the tail fun or too much? Steps below.</p></div>
+  </div>
+  <div class="hero-pic"><img src="images/2026-12-12-shape-after-hero.jpg" alt="The tile stegosaurus from ahead and to one side: low head, arched back covered in big orange and pink plates, pillar legs, and the tail coiled into a spiral"></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Before and after, from the side</h2>
+  <p>Same camera rule for both: back off until the whole creature fits. Before, it was a tube over 600 m long lying flat on the ground, so from far enough away to see it all it was a line. Now most of the length is wound into the tail coil, and the body is short, tall and arched.</p>
+  <div class="pair">
+    <figure><img src="images/2026-12-12-shape-before-side.jpg" alt="Before: the creature as a thin flat line" loading="lazy"><figcaption><b>Before</b>A long flat tube, over 600 m end to end, never off the ground.</figcaption></figure>
+    <figure><img src="images/2026-12-12-shape-after-side.jpg" alt="After: arched back with plates, legs, coiled tail" loading="lazy"><figcaption><b>After</b>The head on the right, the back rising to the hips, the hind legs under them, and the tail stacked in three loops on the left.</figcaption></figure>
+  </div>
+  <div class="vs">
+    <figure><img src="images/2026-12-12-shape-before-top.jpg" alt="Before, from above: a long gentle wiggle" loading="lazy"><figcaption><b>Before, from above</b></figcaption></figure>
+    <figure><img src="images/2026-12-12-shape-after-top.jpg" alt="After, from above: a straight body ending in a spiral" loading="lazy"><figcaption><b>After, from above</b>The tail is the spiral.</figcaption></figure>
+  </div>
+</div></section>
+
+<section><div class="in">
+  <h2>The ride, in order</h2>
+  <p>Where the 740 m go now. The climb and the coil are where all the new height and spinning are.</p>
+  <div class="route"><div style="width:4.6%;background:#6bc6ef" title="Head and neck"></div><div style="width:22.3%;background:#9a5cd8" title="Up the back">165</div><div style="width:6.4%;background:#f27aaa" title="Over the hips">47</div><div style="width:62.8%;background:#f2871c" title="Round the coiled tail, 3 loops">465</div><div style="width:3.9%;background:#f7c531" title="The tip"></div></div>
+  <div class="legend"><span><b style="background:#6bc6ef"></b>Head and neck: 34 m</span><span><b style="background:#9a5cd8"></b>Up the back: 165 m</span><span><b style="background:#f27aaa"></b>Over the hips: 47 m</span><span><b style="background:#f2871c"></b>Round the coiled tail, 3 loops: 465 m</span><span><b style="background:#f7c531"></b>The tip: 29 m</span></div>
+  <div class="strip"><figure><img src="images/2026-12-12-shape-ride-1-climb.jpg" alt="Climbing the back" loading="lazy"><figcaption><b>Climbing the back</b>The plates stand overhead the whole way up.</figcaption></figure><figure><img src="images/2026-12-12-shape-ride-2-near-top.jpg" alt="Near the top" loading="lazy"><figcaption><b>Near the top</b>24 m up, looking down through the walls at the coiled tail below.</figcaption></figure><figure><img src="images/2026-12-12-shape-ride-3-crest.jpg" alt="Over the hips" loading="lazy"><figcaption><b>Over the hips</b>The first boost carries him over the top.</figcaption></figure><figure><img src="images/2026-12-12-shape-ride-4-drop.jpg" alt="Down into the coil" loading="lazy"><figcaption><b>Down into the coil</b>Biggest plates of all sweep past.</figcaption></figure><figure><img src="images/2026-12-12-shape-ride-5-tight-loop.jpg" alt="The tightest loop" loading="lazy"><figcaption><b>The tightest loop</b>Round and round; the view leans out so it looks down the tunnel.</figcaption></figure><figure><img src="images/2026-12-12-shape-ride-9-finish.jpg" alt="Out the tail" loading="lazy"><figcaption><b>Out the tail</b>The finish turns round to show the tail spikes and the creature behind.</figcaption></figure></div>
+  <p class="note" style="margin-top:18px">The first rainbow pad now sits near the top of the back (at 158 m), so the boost blasts over the hips and down into the coil. The second sits low on the tail (at 636 m) and shoots him out of the uncurling tip to the finish.</p>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>The pick screen</h2>
+  <p>The body now swings off to the right behind the head, so before he even picks a vehicle he can see the back rising with its plates, and how high he’s about to go.</p>
+  <div class="vs">
+    <figure><img src="images/2026-12-12-shape-before-pick.jpg" alt="Before: the head alone" loading="lazy"><figcaption><b>Before</b></figcaption></figure>
+    <figure><img src="images/2026-12-12-shape-after-pick.jpg" alt="After: the head with the plated back rising beside it" loading="lazy"><figcaption><b>After</b></figcaption></figure>
+  </div>
+</div></section>
+
+<section class="blue"><div class="in two">
+  <div>
+    <h2>Check it on the phone</h2>
+    <ol>
+      <li>In a terminal on the computer (not inside Claude): <code>cd ~/projects/stego && npm run dev</code></li>
+      <li>On the phone, open the printed <b>Network:</b> address with <code>?debug</code> on the end.</li>
+      <li>Read the <b>fps</b> number in three places: on the pick screen, just over the top of the back (the overlay says <b>at</b> about 200), and while the finish camera circles round.</li>
+      <li>Ride once in the car and once in the train, tapping like Dylan would.</li>
+    </ol>
+  </div>
+  <div>
+    <h3>Tell me</h3>
+    <ul>
+      <li>The three fps numbers. It held 60 before; the giant see-through plates are the new risk.</li>
+      <li>Whether the spin down the tail is fun or too much (decision below).</li>
+      <li>Anything that looks wrong: a wall poking through, the camera clipping, plates in the way.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section><div class="in">
+  <h2>Decision: how hard the tail spins</h2>
+  <p>The first boost now runs straight into the tightest loop: about half a turn every second for two to three seconds, at nearly double speed. Without the boost it would be about a quarter turn a second. The loops get looser and slower toward the bottom.</p>
+  <div class="opts">
+    <div class="opt rec"><div><h3>Keep it</h3><span class="tag">try this first</span></div><div><small>What he feels</small>Flung over the top and whipped round the tightest loop. The “get crazy” version.</div><div><small>Cost</small>Could be a lot on a small screen. Only the phone can say.</div></div>
+    <div class="opt"><div><h3>Let the boost run out first</h3></div><div><small>What he feels</small>The boost is spent on the climb; the coil starts at normal speed.</div><div><small>Cost</small>Less whoosh over the top. Moves the first pad earlier (<code>course.checkpoints</code>, <code>course.padLead</code>).</div></div>
+    <div class="opt"><div><h3>Loosen the coil</h3></div><div><small>What he feels</small>Wider loops, gentler spin: about a third slower at the top (<code>stego.coilTight</code> 16 → 24, and <code>coilLoose</code> 36 → 44 so the loops still clear each other).</div><div><small>Cost</small>The tail looks less tightly wound, the coil spreads wider, and the ride gets about 5 s longer. I’d rerun the checks that the loops don’t touch.</div></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>The new numbers</h2>
+  <p>All in <code>src/config.js</code>, each with a plain-language comment.</p>
+  <div class="nums"><div class="num"><big>24 m</big><code>stego.height</code><span>How high the back rises at the hips: the top of the ride.</span></div><div class="num"><big>165 m</big><code>stego.climb</code><span>How long the climb up the back is.</span></div><div class="num"><big>3 loops</big><code>stego.tailLoops</code><span>How many times the coiled tail goes round.</span></div><div class="num"><big>16 → 36 m</big><code>stego.coilTight / coilLoose</code><span>The coil’s turn, tight at the top, loose at the bottom.</span></div><div class="num"><big>20 m</big><code>stego.plates</code><span>The biggest back plates, over the hips.</span></div><div class="num"><big>11 m</big><code>stego.belly</code><span>How deep the belly hangs.</span></div><div class="num"><big>28°</big><code>stego.neckTurn</code><span>How far the body swings to the right, so the back shows beside the head on the pick screen.</span></div><div class="num"><big>26–27 s</big><code>(result)</code><span>Ride time for a tapping toddler. It was 24–26 s.</span></div></div>
+</div></section>
+
+<section><div class="in lists">
+  <div>
+    <h3>Checked here</h3>
+    <ul class="ok">
+      <li>All the logic tests pass, including new ones: the tail never runs into itself (at least 3.8 m of air where loops pass over each other), no leg is in the way, slopes stay under 14°, and the start and finish are flat.</li>
+      <li>The camera can always see the vehicle down the tunnel, never through a wall, even boosting round the tightest loop at the edge of the lane.</li>
+      <li>Six full rides on the built game, both vehicles, trap door both ways, restart mid-ride: no errors.</li>
+      <li>Sounds unchanged; the same 24 shader programs, about the same draw count, 928 tiles (was 741).</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Not checked</h3>
+    <ul class="no">
+      <li>Frame rate on the phone. My test browser counts work, not how hard the phone’s graphics chip works to draw big see-through plates on top of each other.</li>
+      <li>Whether the spinning feels good. Stills can’t show that.</li>
+    </ul>
+  </div>
+</div></section>
+
+<footer><div class="in">Game stills only. No family photos or reference pictures are on this page. Private to you.</div></footer>
+</body>
+</html>

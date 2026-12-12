@@ -1,41 +1,53 @@
 import * as THREE from 'three';
 
 // One smooth centerline from the start line (in front of the creature's open
-// mouth) through the body and out past the tail. Everything — the car, the
-// camera, every tile, every checkpoint — is placed by DISTANCE ALONG IT (s),
-// so nothing can ever be off the track.
+// mouth) up the creature's back, round and down its coiled tail, and out past
+// the tip. Everything — the car, the camera, every tile, every checkpoint — is
+// placed by DISTANCE ALONG IT (s), so nothing can ever be off the track.
 //
-// The line is grown from a heading profile (which way it points at each s),
-// which makes s exactly the distance traveled. Positions are tabulated every
-// DS meters and interpolated.
+// The line is grown from two profiles: how sharply it turns at each s
+// (curvature = 1 / turn radius, + = left) and how high it is (elevation).
+// Each small step moves DS along the slope, so s is exactly the distance
+// traveled, uphill and down. Positions are tabulated every DS meters and
+// interpolated.
 //
-// Local frame at any s: x = LEFT of travel, y = up, z = forward. (Left, not
-// right, keeps the frame right-handed so tiles placed in it keep their faces.)
+// Local frame at any s: x = LEFT of travel, y = UP from the tunnel floor
+// (tilted with the slope), z = forward. (Left, not right, keeps the frame
+// right-handed so tiles placed in it keep their faces.) The floor never
+// banks sideways: on the coil the world swings past, it doesn't roll over.
 const DS = 0.25;
 
 export class Track {
-  constructor({ length, heading, marks }) {
+  constructor({ length, curvature, elevation = () => 0, marks }) {
     this.length = length;
     this.marks = marks;
     const n = Math.ceil(length / DS) + 2;
     this.n = n;
     this.px = new Float64Array(n);
+    this.py = new Float64Array(n);
     this.pz = new Float64Array(n);
-    this.ph = new Float64Array(n);
-    let x = 0, z = 0;
+    this.ph = new Float64Array(n); // heading
+    this.pp = new Float64Array(n); // pitch (+ = nose up)
+    let x = 0, z = 0, h = 0;
     for (let i = 0; i < n; i++) {
       const s = i * DS;
-      this.ph[i] = heading(s);
-      this.px[i] = x;
-      this.pz[i] = z;
-      const hm = heading(s + DS / 2); // midpoint rule keeps curves honest
-      x += Math.sin(hm) * DS;
-      z += Math.cos(hm) * DS;
+      const y = elevation(s);
+      this.px[i] = x; this.py[i] = y; this.pz[i] = z; this.ph[i] = h;
+      this.pp[i] = Math.asin(Math.max(-0.95, Math.min(0.95, (elevation(s + DS / 2) - elevation(s - DS / 2)) / DS)));
+      // one step: turn by the curvature at the step's middle, then move along
+      // the average heading, as far sideways as the slope leaves room for
+      const h1 = h + curvature(s + DS / 2) * DS;
+      const rise = elevation(s + DS) - y;
+      const flat = Math.sqrt(Math.max(0, DS * DS - rise * rise));
+      const hm = (h + h1) / 2;
+      x += Math.sin(hm) * flat;
+      z += Math.cos(hm) * flat;
+      h = h1;
     }
   }
 
   _at(s) {
-    const f = THREE.MathUtils.clamp(s, 0, (this.n - 1) * DS) / DS;
+    const f = Math.min(Math.max(s, 0), (this.n - 1) * DS) / DS;
     const i = Math.min(this.n - 2, Math.floor(f));
     return [i, f - i];
   }
@@ -45,16 +57,28 @@ export class Track {
     return this.ph[i] + (this.ph[i + 1] - this.ph[i]) * f;
   }
 
+  pitch(s) {
+    const [i, f] = this._at(s);
+    return this.pp[i] + (this.pp[i + 1] - this.pp[i]) * f;
+  }
+
+  // height of the tunnel floor's center line above the ground
+  elevation(s) {
+    const [i, f] = this._at(s);
+    return this.py[i] + (this.py[i + 1] - this.py[i]) * f;
+  }
+
   // 1/turn-radius; sign: + turns left
   curvature(s) {
     return (this.heading(s + 0.5) - this.heading(s - 0.5));
   }
 
-  // centerline point; beyond either end it carries straight on
+  // centerline point; beyond either end it carries straight on (level)
   _center(s, out) {
     const end = (this.n - 1) * DS;
     const [i, f] = this._at(s);
     out.x = this.px[i] + (this.px[i + 1] - this.px[i]) * f;
+    out.y = this.py[i] + (this.py[i + 1] - this.py[i]) * f;
     out.z = this.pz[i] + (this.pz[i + 1] - this.pz[i]) * f;
     const over = s < 0 ? s : s > end ? s - end : 0;
     if (over) {
@@ -65,21 +89,29 @@ export class Track {
     return out;
   }
 
-  // local (x = left, y = up) at distance s → world position
+  // local (x = left, y = up from the floor) at distance s → world position
   toWorld(s, lx, y, out = new THREE.Vector3()) {
     this._center(s, out);
-    const h = this.heading(s);
-    // left of travel = (cos h, 0, −sin h)
-    out.x += Math.cos(h) * lx;
-    out.z += -Math.sin(h) * lx;
-    out.y = y;
+    const h = this.heading(s), p = this.pitch(s);
+    const sh = Math.sin(h), ch = Math.cos(h), sp = Math.sin(p), cp = Math.cos(p);
+    // left = (cos h, 0, −sin h); up (tilted back on a climb) = (−sin p·sin h, cos p, −sin p·cos h)
+    out.x += ch * lx - sp * sh * y;
+    out.y += cp * y;
+    out.z += -sh * lx - sp * ch * y;
     return out;
   }
 
-  // puts an Object3D at distance s, facing along the track
+  // the direction of travel at s (a unit vector, uphill on a climb)
+  forward(s, out = new THREE.Vector3()) {
+    const h = this.heading(s), p = this.pitch(s);
+    return out.set(Math.cos(p) * Math.sin(h), Math.sin(p), Math.cos(p) * Math.cos(h));
+  }
+
+  // puts an Object3D at distance s, facing along the track (and up the slope)
   frame(s, obj) {
-    this.toWorld(s, 0, 0, obj.position);
-    obj.rotation.set(0, this.heading(s), 0);
+    this._center(s, obj.position);
+    obj.rotation.order = 'YXZ'; // turn, then tip nose-up
+    obj.rotation.set(-this.pitch(s), this.heading(s), 0);
     return obj;
   }
 }
@@ -89,20 +121,63 @@ const smooth = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-// The stegosaurus course. Straight run-up to the mouth, a body that snakes
-// gently side to side, straight again under the raised tail to the finish.
+// The stegosaurus course, as the creature is shaped (see config.js, stego):
+//   start → the mouth (on the ground) → a short flat neck → THE CLIMB up the
+//   arched back to the hips, the highest point → a short run along the top →
+//   THE TAIL, curled up: it coils down round and round, tight at the top and
+//   loosening as it drops, until it uncurls into a straight tip on the ground
+//   → the finish just past the tip.
+// The coil turns left; its loops widen as they go, so each loop wraps around
+// the ones above it and the track never runs into itself (smoke-tested).
+export const SKULL_K = 1.45; // the skull is a size up from the body (stego.js uses this too)
+
 export function stegoTrack(cfg) {
   const st = cfg.stego;
   const marks = { start: 0, mouth: 14 };
-  marks.bodyEnd = marks.mouth + st.bodyLength;
-  marks.finish = marks.bodyEnd + 10; // just under the tip of the tail
+  marks.climb = marks.mouth + 2 * st.tile * SKULL_K + st.neck; // the back starts to rise
+  marks.hips = marks.climb + st.climb;                          // the top
+  marks.coilStart = marks.hips + st.tailBase;                   // the tail starts to curl
+  const R0 = st.coilTight, R1 = st.coilLoose, rin = st.curlIn, rout = st.curlOut;
+  // the two easing stretches turn about rin/2R0 and rout/2R1 between them;
+  // the coil makes up the rest of the loops. With the radius growing steadily
+  // from R0 to R1 over a length L, the coil turns L·ln(R1/R0)/(R1−R0).
+  const coilTurn = 2 * Math.PI * st.tailLoops - rin / (2 * R0) - rout / (2 * R1);
+  const L = (coilTurn * (R1 - R0)) / Math.log(R1 / R0);
+  marks.coilTop = marks.coilStart + rin;
+  marks.coilBottom = marks.coilTop + L;
+  marks.coilEnd = marks.coilBottom + rout;                      // uncurled: straight from here
+  marks.bodyEnd = marks.coilEnd + st.tailTip;                   // the tip of the tail
+  marks.finish = marks.bodyEnd + 4;
   marks.end = marks.finish + 50;
-  const s0 = marks.mouth + 8;
-  // lateral swing ≈ maxTurn · wave / 2π, so pick the turn that gives curveAmp
-  const maxTurn = (st.curveAmp * 2 * Math.PI) / st.curveWave;
-  const heading = (s) => {
-    const env = smooth(s0, s0 + 40, s) * (1 - smooth(marks.bodyEnd - 50, marks.bodyEnd - 12, s));
-    return maxTurn * env * Math.sin((2 * Math.PI * (s - s0)) / st.curveWave);
+
+  // the neck swings the body off to one side as it starts to climb, so from
+  // the pick screen the arched back and its plates rise BESIDE the head
+  // instead of hiding straight behind it (sin² spread: turns neckTurn in all)
+  const n0 = marks.mouth + 2 * st.tile * SKULL_K, n1 = marks.climb + 50;
+  const neckK = (THREE.MathUtils.degToRad(st.neckTurn) * 2) / (n1 - n0);
+  const curvature = (s) => {
+    if (s > n0 && s < n1) return neckK * Math.sin((Math.PI * (s - n0)) / (n1 - n0)) ** 2;
+    if (s < marks.coilStart || s > marks.coilEnd) return 0;
+    if (s < marks.coilTop) return smooth(marks.coilStart, marks.coilTop, s) / R0;
+    if (s < marks.coilBottom) return 1 / (R0 + ((R1 - R0) * (s - marks.coilTop)) / L);
+    return (1 - smooth(marks.coilBottom, marks.coilEnd, s)) / R1;
   };
-  return new Track({ length: marks.end, heading, marks });
+  // up the back with a smooth start and a rounded top; then down the coil,
+  // dropping steepest early in the first loop (a roller-coaster first drop,
+  // which also puts plenty of air between that loop and the tail above it)
+  // and easing gently onto the ground as the tail uncurls.
+  // (1−u)^5·(1+5u) is flat at both ends and steepest a fifth of the way down.
+  const P = st.height;
+  const down = marks.coilEnd - marks.hips;
+  const elevation = (s) => {
+    // the climb rises quickly off the neck to the shoulders, then keeps on
+    // more gently up to the hips: 1 − (1−u)^2.5·(1+2.5u), flat at both ends
+    if (s <= marks.hips) {
+      const u = Math.max(0, (s - marks.climb) / (marks.hips - marks.climb));
+      return P * (1 - (1 - u) ** 2.5 * (1 + 2.5 * u));
+    }
+    const u = Math.min(1, (s - marks.hips) / down);
+    return P * (1 - u) ** 5 * (1 + 5 * u);
+  };
+  return new Track({ length: marks.end, curvature, elevation, marks });
 }

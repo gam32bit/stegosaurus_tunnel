@@ -4,11 +4,13 @@
 // boost short, the checkpoints alternate and pay out boosts, every ride ends.
 import { CFG } from '../src/config.js';
 import { stegoTrack } from '../src/track.js';
-import { stegoShape } from '../src/creatures/stego.js';
+import * as THREE from 'three';
+import { stegoShape, stegoPlan } from '../src/creatures/stego.js';
 import { Rider, laneLimit } from '../src/rider.js';
 import { CAR_PROFILE, CAR_HALF_LEN } from '../src/vehicles/car.js';
 import { TRAIN_PROFILE, TRAIN_HALF_LEN } from '../src/vehicles/train.js';
 import { planCourse, CourseBrain } from '../src/checkpoints.js';
+import { bendLean } from '../src/camera.js';
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -28,8 +30,8 @@ const shape = stegoShape(CFG);
 const m = track.marks;
 // each vehicle: its outline, its nose, and how high the camera rides behind it
 const VEHICLES = [
-  { name: 'car', profile: CAR_PROFILE, halfLen: CAR_HALF_LEN, camH: CFG.cam.height },
-  { name: 'train', profile: TRAIN_PROFILE, halfLen: TRAIN_HALF_LEN, camH: CFG.train.camHeight },
+  { name: 'car', profile: CAR_PROFILE, halfLen: CAR_HALF_LEN, camH: CFG.cam.height, camLook: CFG.cam.lookUp },
+  { name: 'train', profile: TRAIN_PROFILE, halfLen: TRAIN_HALF_LEN, camH: CFG.train.camHeight, camLook: CFG.train.camLookUp },
 ];
 for (const v of VEHICLES) v.maxLane = laneLimit(shape.halfWidthAt, v.profile, CFG.maxLaneOffset);
 const maxLane = VEHICLES[0].maxLane; // the boost checks below use the car
@@ -45,9 +47,99 @@ check('marks in order', m.start < m.mouth && m.mouth < m.bodyEnd && m.bodyEnd < 
     worst = Math.max(worst, Math.abs(a.distanceTo(b) - 1));
   }
   check('distance along the track is real distance', worst < 0.01, `worst error ${worst.toFixed(4)} per meter`);
+  // the coil is MEANT to turn tightly now; the tightest turn must be the
+  // coil's top, never anything sharper (a kink would snap the camera)
   let maxK = 0;
   for (let s = 0; s < m.end; s += 0.5) maxK = Math.max(maxK, Math.abs(track.curvature(s)));
-  check('bends are gentle', maxK < 1 / 30, `tightest turn radius ${(1 / maxK).toFixed(0)} m`);
+  check('no turn is tighter than the top of the coil', 1 / maxK >= CFG.stego.coilTight - 0.3,
+    `tightest turn radius ${(1 / maxK).toFixed(1)} m (coil top ${CFG.stego.coilTight} m)`);
+  let steep = 0;
+  for (let s = 0; s < m.end; s += 0.5) steep = Math.max(steep, Math.abs(track.pitch(s)));
+  check('no slope steeper than 15°', steep <= THREE.MathUtils.degToRad(15), `steepest ${THREE.MathUtils.radToDeg(steep).toFixed(1)}°`);
+  // the frame things are placed in points the same way the track goes
+  let worstDir = 0;
+  const o = new THREE.Object3D(), f = new THREE.Vector3(), d = new THREE.Vector3();
+  for (let s = 1; s < m.end - 1; s += 3) {
+    track.frame(s, o); o.updateMatrixWorld(true);
+    f.set(0, 0, 1).transformDirection(o.matrixWorld);
+    d.subVectors(track.toWorld(s + 0.25, 0, 0), track.toWorld(s - 0.25, 0, 0)).normalize();
+    worstDir = Math.max(worstDir, f.angleTo(d));
+  }
+  check('tiles and vehicles face the way the track really goes', worstDir < 0.01, `worst ${THREE.MathUtils.radToDeg(worstDir).toFixed(2)}°`);
+  // flat and level on the ground where the pick screen and the finish are
+  let ends = 0;
+  for (const [a0, a1] of [[0, m.mouth + 2 * CFG.stego.tile * 1.45], [m.finish - 30, m.end]])
+    for (let s = a0; s <= a1; s += 0.5) ends = Math.max(ends, Math.abs(track.elevation(s)), Math.abs(track.pitch(s)));
+  check('the start and the finish are flat on the ground', ends < 1e-6, `worst ${ends.toExponential(1)}`);
+  console.log(`      the ride: climbs to ${track.elevation(m.hips).toFixed(0)} m at the hips, then ${CFG.stego.tailLoops} loops down the tail; finish at ${m.finish.toFixed(0)} m`);
+}
+
+// ---- the creature never runs into itself -----------------------------------
+{
+  const plan = stegoPlan(track, CFG);
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  const tall = (s) => shape.H + plan.plate(s) + 0.6; // tunnel + its plates + a little air
+  let worstTrack = Infinity, at = '';
+  for (let s1 = 0; s1 < m.end; s1 += 1.5) for (let s2 = s1 + 40; s2 < m.end; s2 += 1.5) {
+    track.toWorld(s1, 0, 0, a); track.toWorld(s2, 0, 0, b);
+    if (Math.hypot(a.x - b.x, a.z - b.z) >= 2 * shape.b + 1.5) continue;
+    const [lo, slo, hi] = a.y < b.y ? [a, s1, b] : [b, s2, a];
+    const gap = hi.y - plan.belly(slo === s1 ? s2 : s1) - (lo.y + tall(slo));
+    if (gap < worstTrack) { worstTrack = gap; at = `${s1.toFixed(0)} over/under ${s2.toFixed(0)}`; }
+  }
+  check('where the tail crosses under itself, there is air between', worstTrack > 0,
+    worstTrack === Infinity ? 'no crossings' : `tightest ${worstTrack.toFixed(1)} m (at ${at})`);
+  let worstLeg = Infinity, legAt = '';
+  for (const L of plan.legs) {
+    const foot = track.toWorld(L.s, L.side * (shape.b + L.w / 2 - 0.9), 0); foot.y = 0;
+    for (let s = 0; s < m.end; s += 1) {
+      if (Math.abs(s - L.s) < 25) continue; // its own stretch of back, which it holds up
+      track.toWorld(s, 0, 0, a);
+      if (a.y - plan.belly(s) > L.top) continue; // passes over the leg's top, belly and all
+      // the plates lean outward a little; they only matter if they reach down
+      // past the top of the leg
+      const reach = shape.b + (a.y + shape.H < L.top ? Math.sin(0.2) * plan.plate(s) + 0.3 : 0);
+      const gap = Math.hypot(a.x - foot.x, a.z - foot.z) - (L.w * 0.71 + reach);
+      if (gap < worstLeg) { worstLeg = gap; legAt = `leg at ${L.s.toFixed(0)} vs track at ${s}`; }
+    }
+  }
+  check('no leg stands in the way of the track', worstLeg > 1, `closest ${worstLeg.toFixed(1)} m (${legAt})`);
+}
+
+// ---- the camera can always see the vehicle ------------------------------------
+// The chase camera rides a few meters behind, inside the tunnel. On the coil,
+// over the crest and down the drop, the straight line from the camera to the
+// vehicle (and to where it looks ahead) must stay inside the tunnel the whole
+// way — never through a wall, the floor or the roof.
+{
+  const L = new THREE.Vector3(), U = new THREE.Vector3(), P = new THREE.Vector3(), C = new THREE.Vector3(), F = new THREE.Vector3();
+  const local = (pt, s) => { // world → (lx, y) in the tunnel, near s
+    for (let i = 0; i < 3; i++) { track.toWorld(s, 0, 0, C); track.forward(s, F); s += P.subVectors(pt, C).dot(F); }
+    track.toWorld(s, 0, 0, C);
+    const h = track.heading(s), p = track.pitch(s);
+    L.set(Math.cos(h), 0, -Math.sin(h)); U.set(-Math.sin(p) * Math.sin(h), Math.cos(p), -Math.sin(p) * Math.cos(h));
+    P.subVectors(pt, C);
+    return { lx: P.dot(L), y: P.dot(U) };
+  };
+  const c = CFG.cam;
+  let worst = Infinity, at = '';
+  const cam = new THREE.Vector3(), tgt = new THREE.Vector3(), q = new THREE.Vector3();
+  for (const v of VEHICLES) for (const boost of [0, 1]) for (const lane of [-v.maxLane, 0, v.maxLane])
+    for (let s = c.dist + 3; s < m.finish; s += 2) {
+      const back = c.dist + boost * CFG.boost.pullBack;
+      const [leanCam, leanLook] = bendLean(track.curvature(s), back + c.lookAhead, c); // as the camera does
+      track.toWorld(s - back, -lane * c.follow + leanCam, v.camH + boost * 0.12, cam);
+      for (const [ts, tl, ty] of [[s, -lane, 0.6], [s + c.lookAhead, -lane * 0.5 + leanLook, v.camLook]]) {
+        track.toWorld(ts, tl, ty, tgt);
+        for (let f = 0; f < 0.95; f += 0.1) { // f = 0 is the camera itself
+          q.lerpVectors(cam, tgt, f);
+          const { lx, y } = local(q, s - back + f * (ts - s + back));
+          const margin = Math.min(y - 0.05, shape.H - 0.1 - y, shape.halfWidthAt(Math.max(0, y)) - Math.abs(lx));
+          if (margin < worst) { worst = margin; at = `${v.name} at ${s} m${boost ? ', boosting' : ''}, lane ${lane.toFixed(2)}`; }
+        }
+      }
+    }
+  check('the camera always sees the vehicle through the tunnel, never through a wall', worst > 0, `tightest ${worst.toFixed(2)} m (${at})`);
 }
 
 // ---- staying inside the tunnel ---------------------------------------------
@@ -79,7 +171,7 @@ function toddler(seed, { holdChance = 0.3, maxT = 200, v = VEHICLES[0] } = {}) {
     rider.update(DT);
     for (const ev of brain.update(rider.s + v.halfLen)) if (ev.type === 'boost') { rider.startBoost(); boosts++; }
     worstLane = Math.max(worstLane, Math.abs(rider.lane));
-    worstCam = Math.max(worstCam, Math.abs(rider.lane * CFG.cam.follow) - shape.halfWidthAt(camH));
+    worstCam = Math.max(worstCam, Math.abs(-rider.lane * CFG.cam.follow + bendLean(track.curvature(rider.s), CFG.cam.dist + CFG.boost.pullBack + CFG.cam.lookAhead, CFG.cam)[0]) - shape.halfWidthAt(camH));
   }
   return { rider, t, worstLane, worstCam, boosts };
 }

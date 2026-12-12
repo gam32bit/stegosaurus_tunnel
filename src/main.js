@@ -35,7 +35,7 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(BG);
-scene.fog = new THREE.Fog(BG, 30, 125);
+scene.fog = new THREE.Fog(BG, CFG.cam.fogStart, CFG.cam.fogEnd);
 scene.add(new THREE.HemisphereLight(0xd6deff, 0x1c1f2c, 2.4));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(30, 60, -20);
@@ -57,6 +57,7 @@ const vehicles = { car: makeCar(CFG), train: makeTrain(CFG, scene) };
 for (const v of Object.values(vehicles)) {
   // how far it may weave: the train is taller, and the A-frame narrows upward
   v.maxLane = laneLimit(stego.shape.halfWidthAt, v.profile, CFG.maxLaneOffset);
+  v.group.rotation.order = 'YXZ'; // turn first, then tip nose-up/down with the slope
   scene.add(v.group);
 }
 const rig = new LampRig(scene);
@@ -196,7 +197,7 @@ function restart() {
   for (const v of Object.values(vehicles)) v.group.visible = v === ride;
   ride.reset();
   ride.group.position.copy(rider.pos);
-  ride.group.rotation.set(0, rider.yaw, 0);
+  ride.group.rotation.set(-rider.pitch, rider.yaw, 0);
   rig.use(...ride.lamps);
   sfx.engineOff();
   state = 'ready';
@@ -372,7 +373,7 @@ function tick(dt) {
   if (state === 'finish' && !celebrated && rider.speed < 0.8) celebrate();
 
   ride.group.position.copy(rider.pos);
-  ride.group.rotation.y = rider.yaw;
+  ride.group.rotation.set(-rider.pitch, rider.yaw, 0); // (order YXZ: turn, then tip up the slope)
   ride.update(dt, rider.speed, rider.steer, rider.boostK);
   rig.update();
   // the car's engine hums with its speed (silent when stopped)
@@ -407,7 +408,7 @@ const debug = params.has('debug');
 if (debug) debugEl.style.display = 'block';
 let frames = 0, fpsTime = 0, fps = 0;
 window.__game = {
-  rider, brain, course, stego, track, cam, scene, renderer, camera, CFG, vehicles, pick, sfx,
+  rider, brain, course, stego, track, cam, scene, renderer, camera, CFG, vehicles, pick, sfx, THREE,
   get maxLane() { return ride.maxLane; },
   get vehicle() { return ride.name; },
   get state() { return state; },

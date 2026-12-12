@@ -3,9 +3,9 @@
 export const CFG = {
   // ---- driving (same rules as vroom: tap = push, hold = cruise, let go = coast)
   // Phase 2 sped everything up ×1.6 (cruise was 13, so fast tapping read ~15;
-  // now it reads ~25). The body got ×1.6 longer to match, so a ride still
-  // takes 25–40 s. To change the speed again, scale ALL the starred (*)
-  // numbers together, here and in course/stego below.
+  // now it reads ~25). To change the speed again, scale the starred (*)
+  // numbers together — and remember the ride's length is set by the
+  // creature's shape below (climb, tail loops), so a faster ride is shorter.
   cruise: 21,               // * top speed while a finger is down
   accel: 14.4,              // * ramp-up while holding
   coastDecel: 2.4,          // gentle slowdown after release (low so taps carry momentum)
@@ -53,25 +53,51 @@ export const CFG = {
   course: {
     // checkpoints in order; they alternate gate / wall, starting with a gate.
     // A pad appears after every 3rd one, `padLead` ahead of it.
-    checkpoints: [70, 134, 198, 371, 461, 525],   // *
-    padLead: 64,            // *
+    // (they sit where they do because of the creature's shape: the first
+    // three climb the back, so the first boost blasts over the top and down
+    // into the coil; the last three spiral down the tail, so the second boost
+    // shoots him out of the uncurling tip to the finish)
+    checkpoints: [46, 84, 122, 300, 450, 600],
+    padLead: 36,
     wallHitSpeed: 0,        // walls burst at any speed (he can't miss or fail)
     smashShake: 0.22,       // camera shake strength when a wall bursts
   },
 
-  // ---- the stegosaurus
+  // ---- the stegosaurus, and the ride through it (track.js draws the line)
   stego: {
     tile: 4,                // magnet-tile size
     lean: 58,               // how steep the A-frame walls stand (degrees from floor)
-    bodyLength: 672,        // * mouth to tail
-    curveAmp: 25.6,         // * how far the body snakes side to side
-    curveWave: 272,         // * length of one full side-to-side snake
     breathe: 0.025,         // how much the body swells while breathing
+    neck: 8,                // flat stretch behind the head before the back starts to rise
+    neckTurn: -28,          // the body swings off this many degrees (− = to the right) as it
+                            // climbs, so the pick screen sees the back rising beside the head
+    climb: 165,             // how long the climb up the back is, to the hips (m)
+    height: 24,             // how high the back rises at the hips (m) — the top of the ride
+    tailBase: 22,           // a short run along the top before the tail starts to curl
+    tailLoops: 3,           // how many times round the coiled tail goes
+    coilTight: 16,          // turn radius at the top of the coil (smaller = tighter spin)
+    coilLoose: 36,          // turn radius at the bottom, just before it uncurls (keep it at
+                            // least ~6.5 m wider per loop than coilTight, so loops don't touch)
+    curlIn: 25,             // how gently the tail starts to curl (m)
+    curlOut: 30,            // how gently it uncurls at the bottom (m)
+    tailTip: 25,            // the straight tip of the tail at the very end (m)
+    plates: 20,             // how tall the biggest back plates are, over the hips (m)
+    belly: 11,              // how deep the belly hangs below the tunnel floor (m)
   },
 
   // ---- chase camera, kept INSIDE the tunnel
   cam: { dist: 4.9, height: 1.55, lookAhead: 4.5, lookUp: 0.6, follow: 0.4,
-    fovPortrait: 72, fovLandscape: 60, damp: 6 },
+    fovPortrait: 72, fovLandscape: 60, damp: 6,
+    // In the tight coil of the tail, the view swings toward the outside of
+    // the turn so it looks down the middle of the tunnel, not into the inner
+    // wall. turnSwing 1 = exactly enough to stay centered; 0 = off.
+    // The camera itself rides high where the tunnel is narrow, so it moves
+    // only a little (turnSwingCam) and the spot it looks at moves the rest.
+    turnSwing: 0.5, turnSwingCam: 0.4, turnSwingLook: 1.6,
+    // how far you can see before things fade into the dark: far enough to see
+    // the whole creature from the pick screen, and the other loops of the
+    // tail through the tunnel walls (fogStart → fogEnd, in meters)
+    fogStart: 60, fogEnd: 420 },
 
   // ---- blue car
   car: {

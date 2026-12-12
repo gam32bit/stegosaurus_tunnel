@@ -231,11 +231,15 @@ export function seeded(seed = 7) {
 }
 
 // Picks palette colors so neighbours never match (like a hand-built tunnel).
-export function colorPicker(rand) {
+// Optionally from just some of the colors (a "family").
+export const WARM = [TILE.yellow, TILE.orange, TILE.red, TILE.pink];
+export const COOL = [TILE.blue, TILE.teal, TILE.sky, TILE.purple];
+export function colorPicker(rand, palette = PALETTE) {
   let last = [];
   return (avoid = []) => {
     let c;
-    do c = PALETTE[(rand() * PALETTE.length) | 0];
+    if (avoid.length >= palette.length - 1) avoid = avoid.slice(0, palette.length - 2);
+    do c = palette[(rand() * palette.length) | 0];
     while (avoid.includes(c) || last.includes(c));
     last = [c];
     return c;
