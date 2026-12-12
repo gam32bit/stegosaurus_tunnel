@@ -1,0 +1,134 @@
+// Turns voice memos into the game's sounds:  npm run sounds
+//
+// Put each memo in the folder for the moment it belongs to:
+//   recordings/cheer/    after each gate or wall        ("Go Dylan!", "Woo-hoo!")
+//   recordings/boost/    onto the rainbow pad           ("Go go go!", "Zoooom!")
+//   recordings/roar/     the creature's roars (the intro, and a happy one at the finish)
+//   recordings/finish/   out of the tail                ("You did it!")
+// (or start the file's name with the moment instead: "cheer go dylan.m4a").
+//
+// Each memo becomes one clip — or, if it has several takes with pauses
+// between them, one clip per take. Every clip is trimmed of the silence around
+// it, made mono, and leveled to the same loudness as vroom's voice clips
+// (an average of -20 dB), then saved as public/sounds/<moment>-<name>.mp3.
+// public/sounds/clips.json then lists every <moment>-*.mp3 there, and the game
+// reads that list on its first tap. To drop a clip, delete its mp3 and run
+// this again. recordings/ itself never leaves this machine (.gitignore).
+//
+//   node scripts/sounds.mjs [recordings-dir] [sounds-dir]   (defaults: recordings public/sounds)
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const GROUPS = ['cheer', 'boost', 'roar', 'finish'];
+const TARGET_MEAN = -20;  // dB, vroom's level
+const LIMIT = 0.9;        // the loudest peak allowed after leveling (of full scale)
+const PAUSE = 0.6;        // a quiet gap this long (s) between takes splits them
+const SHORTEST = 0.25;    // anything shorter than this is a click, not a take (s)
+const PAD = 0.06;         // breathing room kept either side of each take (s)
+const BACKGROUND = 18;    // a "take" this many dB quieter than the memo's loudest take is
+                          // just background hiss between takes: dropped, never boosted
+const AUDIO = /\.(m4a|mp3|wav|aac|ogg|opus|flac|caf|amr|3gp|webm|mp4|mov)$/i;
+
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const inDir = path.resolve(process.argv[2] ?? path.join(root, 'recordings'));
+const outDir = path.resolve(process.argv[3] ?? path.join(root, 'public/sounds'));
+
+const stderrOf = (args) => {
+  const r = spawnSync('ffmpeg', ['-hide_banner', '-nostdin', ...args], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${r.stderr.split('\n').slice(-4).join(' ')}`);
+  return r.stderr;
+};
+const volume = (file) => {
+  const e = stderrOf(['-i', file, '-af', 'volumedetect', '-f', 'null', '-']);
+  return { mean: Number(/mean_volume: (-?[\d.]+) dB/.exec(e)?.[1] ?? -91), max: Number(/max_volume: (-?[\d.]+) dB/.exec(e)?.[1] ?? -91) };
+};
+const duration = (file) => Number(/Duration: (\d+):(\d+):([\d.]+)/.exec(stderrOf(['-i', file, '-f', 'null', '-']))?.slice(1).reduce((a, v) => a * 60 + Number(v), 0) ?? 0);
+const slug = (s) => s.toLowerCase().replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'clip';
+
+// which moment a memo belongs to: its folder, or the start of its name
+function groupOf(rel) {
+  const parts = rel.split(path.sep);
+  if (parts.length > 1 && GROUPS.includes(parts[0].toLowerCase())) return parts[0].toLowerCase();
+  const first = path.basename(rel).toLowerCase().split(/[^a-z]+/)[0];
+  return GROUPS.includes(first) ? first : null;
+}
+
+function walk(dir, base = dir) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+    const p = path.join(dir, d.name);
+    if (d.isDirectory()) return walk(p, base);
+    return AUDIO.test(d.name) ? [path.relative(base, p)] : [];
+  });
+}
+
+// the takes in a memo: the stretches between pauses, as [start, end] seconds
+function takes(wav, len, max) {
+  const noise = Math.max(-60, max - 32); // quiet = 32 dB under the loudest moment
+  const e = stderrOf(['-i', wav, '-af', `silencedetect=noise=${noise}dB:d=${PAUSE}`, '-f', 'null', '-']);
+  const quiet = [];
+  let start = null;
+  for (const line of e.split('\n')) {
+    const a = /silence_start: (-?[\d.]+)/.exec(line), b = /silence_end: ([\d.]+)/.exec(line);
+    if (a) start = Math.max(0, Number(a[1]));
+    if (b && start !== null) { quiet.push([start, Number(b[1])]); start = null; }
+  }
+  if (start !== null) quiet.push([start, len]);
+  const out = [];
+  let t = 0;
+  for (const [q0, q1] of quiet) { if (q0 - t >= SHORTEST) out.push([t, q0]); t = q1; }
+  if (len - t >= SHORTEST) out.push([t, len]);
+  return out;
+}
+
+const memos = walk(inDir);
+console.log(`recordings: ${inDir}\nsounds:     ${outDir}\n`);
+if (!memos.length) console.log(`No memos found. Make the folders ${GROUPS.map((g) => g + '/').join(', ')} inside ${path.relative(process.cwd(), inDir) || inDir} and drop memos in.`);
+fs.mkdirSync(outDir, { recursive: true });
+const tmp = fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'stego-sounds-'));
+const made = [];
+for (const rel of memos) {
+  const group = groupOf(rel);
+  if (!group) { console.log(`skip  ${rel}  (not in a ${GROUPS.join('/')} folder, and its name doesn't start with one)`); continue; }
+  const src = path.join(inDir, rel);
+  const wav = path.join(tmp, 'whole.wav');
+  stderrOf(['-y', '-i', src, '-vn', '-ac', '1', '-ar', '44100', wav]);
+  const len = duration(wav), { max } = volume(wav);
+  const parts = takes(wav, len, max);
+  if (!parts.length) { console.log(`skip  ${rel}  (silent)`); continue; }
+  const name = slug(path.basename(rel)).replace(new RegExp(`^${group}-?`), '');
+  // cut each take out, trimmed tight to where the sound starts and stops
+  const cuts = parts.map(([a, b], i) => {
+    const raw = path.join(tmp, `raw${i}.wav`), cut = path.join(tmp, `take${i}.wav`);
+    stderrOf(['-y', '-i', wav, '-ss', Math.max(0, a - 0.3).toFixed(3), '-to', Math.min(len, b + 0.3).toFixed(3), raw]);
+    const edge = `${(volume(raw).max - 30).toFixed(1)}dB`; // quieter than this at either end is trimmed
+    const trim = `silenceremove=start_periods=1:start_threshold=${edge}:start_silence=${PAD}`;
+    stderrOf(['-y', '-i', raw, '-af', `${trim},areverse,${trim},areverse`, cut]);
+    return { cut, v: volume(cut), dur: duration(cut) };
+  });
+  const loudest = Math.max(...cuts.map((c) => c.v.mean));
+  const keep = cuts.filter((c) => c.v.mean >= loudest - BACKGROUND && c.dur >= SHORTEST);
+  if (keep.length < cuts.length) console.log(`      (${rel}: ${cuts.length - keep.length} quiet stretch${cuts.length - keep.length > 1 ? 'es' : ''} of background noise left out)`);
+  keep.forEach(({ cut, v, dur }, i) => {
+    const gain = TARGET_MEAN - v.mean;
+    const file = `${group}-${name || 'clip'}${keep.length > 1 ? '-' + (i + 1) : ''}`;
+    const parts = keep; // (for the "take i of n" note below)
+    stderrOf(['-y', '-i', cut, '-af',
+      `volume=${gain.toFixed(2)}dB,alimiter=limit=${LIMIT}:level=false,afade=t=in:d=0.01,afade=t=out:st=${Math.max(0, dur - 0.06).toFixed(3)}:d=0.06`,
+      '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-q:a', '5', path.join(outDir, file + '.mp3')]);
+    const after = volume(path.join(outDir, file + '.mp3'));
+    made.push(file);
+    console.log(`made  ${file}.mp3  ${dur.toFixed(1)} s  (from ${rel}${parts.length > 1 ? `, take ${i + 1} of ${parts.length}` : ''}; ` +
+      `level ${v.mean.toFixed(1)} → ${after.mean.toFixed(1)} dB average, peak ${after.max.toFixed(1)} dB)` +
+      (dur > 4 && group !== 'roar' ? '  — long: no other voice plays until it ends' : ''));
+  });
+}
+fs.rmSync(tmp, { recursive: true, force: true });
+
+// the list the game reads: every <moment>-*.mp3 in the sounds folder
+const list = Object.fromEntries(GROUPS.map((g) => [g, fs.readdirSync(outDir).filter((f) => f.startsWith(g + '-') && f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort()]));
+fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify(list, null, 2) + '\n');
+console.log(`\nclips.json: ${GROUPS.map((g) => `${list[g].length} ${g}`).join(', ')}`);
+for (const g of GROUPS) if (!list[g].length) console.log(`  (no ${g} clips: the stand-in sound plays for ${g})`);

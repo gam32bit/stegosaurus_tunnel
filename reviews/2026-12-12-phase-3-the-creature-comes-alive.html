@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stego phase 3: the creature comes alive</title>
+<meta name="claude:search" content="A progress review for a toddler tunnel-racing game through a stegosaurus made of see-through magnetic tiles. Phone-sized stills walk through the new intro, where the creature roars, a rainbow runs down its body and it lowers its head to let the car in, then the finish celebration with a wagging tail and tile confetti. Includes steps for a phone check, how voice recordings get added, and one decision about replaying the intro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0f17;--band:#151826;--ink:#eef0f8;--dim:#a9aec4;--yellow:#f7c531;--blue:#3b6ee0;--pink:#f27aaa;--teal:#1eb3a4;--orange:#f2871c;--purple:#9a5cd8;--red:#e5412c;--sky:#6bc6ef}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(34px,6vw,52px)}
+h2{font-size:clamp(26px,4vw,36px)}
+h3{font-size:20px;margin-bottom:.3em}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--yellow)}
+code{font-size:.92em;background:#ffffff14;padding:.1em .35em;border-radius:5px;overflow-wrap:anywhere}
+section{padding:56px 20px}
+.in{max-width:1180px;margin:0 auto}
+.tiles{height:14px;background:linear-gradient(90deg,var(--yellow) 0 12.5%,var(--orange) 0 25%,var(--red) 0 37.5%,var(--pink) 0 50%,var(--purple) 0 62.5%,var(--blue) 0 75%,var(--teal) 0 87.5%,var(--sky) 0)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:48px;align-items:center}
+.sub{color:var(--dim);font-size:15px;margin-bottom:14px}
+.lead{font-size:19px}
+.ask{background:var(--yellow);color:#17140a;border-radius:14px;padding:18px 22px;margin-top:22px}
+.ask p{margin:0}
+.ask b{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px}
+.phone{justify-self:center;width:min(330px,100%);border:10px solid #23273a;border-radius:34px;overflow:hidden;background:#000;box-shadow:0 30px 80px #f27aaa44}
+.phone img{display:block;width:100%;height:auto}
+.band{background:var(--band)}
+.blue{background:var(--blue);color:#fff}
+.blue code{background:#ffffff26}
+.blue li::marker{color:var(--yellow);font-weight:700}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start}
+.side{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:36px;align-items:center}
+ol,ul{margin:0;padding-left:1.3em}
+li{margin:0 0 .55em}
+.note{font-size:15px;color:var(--dim)}
+.blue .note{color:#e6ebff}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:14px;border:2px solid #ffffff1a}
+figcaption{font-size:15px;line-height:1.4;margin-top:8px;color:var(--dim)}
+figcaption b{display:block;color:var(--ink);font-family:Fredoka,sans-serif;font-weight:500;font-size:17px}
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:26px}
+.strip.three{grid-template-columns:repeat(3,minmax(0,1fr));max-width:860px}
+.strip.pair{grid-template-columns:repeat(2,minmax(0,1fr));max-width:560px}
+.time{display:flex;height:54px;border-radius:10px;overflow:hidden;margin:24px 0 10px;max-width:1000px}
+.time div{display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:13px;line-height:1.15;color:#111;white-space:nowrap;overflow:hidden;padding:0 4px;text-align:center}
+.time small{font-weight:400;font-size:12px}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin-top:22px}
+.num{background:#ffffff0d;border-radius:12px;padding:14px 16px}
+.num big{display:block;font-family:Fredoka,sans-serif;font-weight:600;font-size:30px;line-height:1.1;color:var(--yellow)}
+.num span{display:block;font-size:15px;margin-top:4px}
+.opts{display:grid;gap:14px;margin-top:22px}
+.opt{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) minmax(0,1fr);gap:18px;padding:16px 18px;border-radius:12px;background:#ffffff0d}
+.opt.rec{background:#f7c53124;outline:2px solid var(--yellow)}
+.opt h3{margin:0}
+.opt small{display:block;color:var(--dim);font-size:13px;margin-bottom:2px}
+.tag{display:inline-block;background:var(--yellow);color:#17140a;font-size:13px;font-weight:700;border-radius:20px;padding:1px 10px;margin-top:6px}
+.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:20px 0}
+.folder{border-radius:12px;padding:12px 16px;color:#111}
+.folder b{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px;display:block}
+.folder span{font-size:15px}
+.ok li::marker{content:"✓  ";color:var(--teal)}
+.no li::marker{content:"?  ";color:var(--pink);font-weight:700}
+footer{padding:28px 20px 48px;color:var(--dim);font-size:14px}
+@media(max-width:900px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){
+  .hero .in,.two,.side{grid-template-columns:minmax(0,1fr)}
+  .opt{grid-template-columns:minmax(0,1fr);gap:6px}
+  .strip.three{grid-template-columns:repeat(2,minmax(0,1fr))}
+  section{padding:40px 16px}
+  .time div small{display:none}
+}
+</style>
+</head>
+<body>
+<div class="tiles"></div>
+
+<section class="hero"><div class="in">
+  <div>
+    <p class="sub">Stego · phase 3 · 12 December 2026</p>
+    <h1>The stegosaurus wakes up, roars, and lowers its head to let him in</h1>
+    <p class="lead">After he picks the car or the train, the camera flies up to show the whole creature. It roars, rearing up and shaking its head, and a rainbow runs from its nose to the tip of its tail. Then it opens wide and lowers its head until its jaw lies on the floor, and the camera swoops down behind him. At the end of the ride the tail wags, tile confetti pops out of the tail spikes and the creature gives a happy roar. A tap skips the intro.</p>
+    <div class="ask"><p><b>Is the intro magical, or too long?</b> It runs about 9 seconds from picking to driving. Watch Dylan’s first one, and see if he skips it later on his own. Steps below.</p></div>
+  </div>
+  <div class="phone"><img src="images/2026-12-12-phase-3-i06-wave.jpg" alt="The tile stegosaurus seen from above and to one side: its head reared up at the bottom of the screen, a rainbow running up its neck toward the giant orange plates on its back, and the train waiting small on the floor"></div>
+</div></section>
+
+<section class="band"><div class="in side">
+  <figure><img src="images/2026-12-12-phase-3-i01-pick-waiting.jpg" alt="The pick screen: the car and train on their rings, and behind them the creature's face with its head up and mouth shut" loading="lazy"></figure>
+  <div>
+    <h2>Before he picks, it waits with its head up and its mouth shut</h2>
+    <p>On the pick screen the creature now stands looking at the two vehicles. Its head is tipped up a little, its eyes are over the snout, and its teeth are closed. The way in is shut until he picks, so opening up is the reveal.</p>
+    <p class="note">I tried the head raised twice as high first. From down at the vehicles you mostly saw the underside of the jaw, and it looked like a tower of tiles. At 12° it reads as a face. It rears up to 26° when it roars.</p>
+  </div>
+</div></section>
+
+<section><div class="in">
+  <h2>The intro, second by second</h2>
+  <p>It starts once his vehicle has finished showing off (1.3 s after his tap, as before).</p>
+  <div class="time">
+    <div style="width:15%;background:var(--sky)">Trap door<small>1.4 s</small></div>
+    <div style="width:28%;background:var(--purple)">Camera flies up<small>2.6 s</small></div>
+    <div style="width:18%;background:var(--red)">Roar + rainbow<small>1.7 s</small></div>
+    <div style="width:24%;background:var(--orange)">Opens, head down<small>2.2 s</small></div>
+    <div style="width:15%;background:var(--yellow)">Swoop in<small>1.4 s</small></div>
+  </div>
+  <div class="strip">
+    <figure><img src="images/2026-12-12-phase-3-i02-trap-door.jpg" alt="The car dropping through its trap door while the train sits on its ring" loading="lazy"><figcaption><b>Trap door</b>The camera holds still so he sees the other one drop, as before.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-i03-flying.jpg" alt="The camera rising: the creature's face and neck, the plated back beyond, the train small below" loading="lazy"><figcaption><b>Up and round</b>The camera climbs and swings out to one side.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-i05-roar.jpg" alt="The creature from high up, its head reared back with its mouth open, a rainbow starting up its neck" loading="lazy"><figcaption><b>ROAR</b>It rears up, mouth wide and jaw trembling, and shakes its head. The ground shakes a little.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-i06-wave.jpg" alt="The rainbow running up the creature's neck toward the plates" loading="lazy"><figcaption><b>The rainbow</b>Runs from its nose up the back and round the coiled tail, while the camera pushes in.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-i07-opening.jpg" alt="Close above the head: big eyes, mouth opening" loading="lazy"><figcaption><b>Opening wide</b>The camera comes round in front of its face.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-i08-lowering.jpg" alt="The open mouth coming down toward the train" loading="lazy"><figcaption><b>Head coming down</b>Mouth wide, lowering toward him.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-i09-down.jpg" alt="The head down on the floor, mouth wide open, the train in front" loading="lazy"><figcaption><b>Jaw on the floor</b>A soft thump as it lands. This is exactly the ride’s old head pose.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-i11-ready.jpg" alt="Behind the train at the start line, facing the open mouth" loading="lazy"><figcaption><b>Ready</b>Behind him at the start line. The next tap drives.</figcaption></figure>
+  </div>
+  <div class="nums">
+    <div class="num"><big>≈ 9.3 s</big><span>from the end of the show-off to driving (about 10.6 s from his tap)</span></div>
+    <div class="num"><big>≈ 8.4 s</big><span>on “ride again”, which skips the trap door and only pauses half a second</span></div>
+    <div class="num"><big>0 tiles</big><span>moved in the ride itself. Every one of the creature’s 928 tiles sits exactly where it did before.</span></div>
+  </div>
+  <p class="note" style="margin-top:18px">Why not a full circle round it, as planned? Side-on, the creature is far too long to fit on an upright phone, so most of a circle would show a slice of body with no head. The camera rises and swings 20° round instead, so the head stays on screen for the roar. Sounds: a rush of air as the camera takes off, the roar, a sparkly run up the scale with the rainbow, and a thump when the jaw lands.</p>
+</div></section>
+
+<section class="band"><div class="in two">
+  <div>
+    <h2>A tap skips it</h2>
+    <p>Any tap during the intro jumps straight to the swoop. The head drops into place, the roar cuts off and the camera gets behind him in 0.8 s. That tap never drives, so he doesn’t shoot off by surprise.</p>
+    <ul>
+      <li><b>Not too early:</b> taps are ignored during the trap door and for 0.4 s after the camera takes off. The taps he used to pick can’t skip it by accident. If he keeps mashing after that, he will skip it.</li>
+      <li><b>Ride again</b> (the arrow button at the end) plays the intro again, also skippable.</li>
+      <li><b>The corner restart button</b> mid-ride goes straight back to the start line, with no intro.</li>
+    </ul>
+  </div>
+  <div class="strip pair">
+    <figure><img src="images/2026-12-12-phase-3-s01-skipped-swooping.jpg" alt="Mid-swoop after a skip: the head already down" loading="lazy"><figcaption><b>Tapped mid-roar</b>Head already down, camera on its way.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-s02-skipped-ready.jpg" alt="Behind the car at the start line after a skip" loading="lazy"><figcaption><b>A moment later</b>Ready to drive.</figcaption></figure>
+  </div>
+</div></section>
+
+<section><div class="in">
+  <h2>Out the tail: a wag, confetti and a happy roar</h2>
+  <p>He crosses the line to a fanfare. When the car has rolled to a stop, the creature gives a happy roar and wags its tail behind him: the spikes swish about 2 m each way, faster at the tip, for four and a half seconds. Tile confetti pops out of all four spike tips and around the car, and a rainbow runs from the tail tip back up the body. The two buttons pop in 1.6 s after the stop, as before.</p>
+  <div class="strip three">
+    <figure><img src="images/2026-12-12-phase-3-f01-pop.jpg" alt="Tiles bursting out of the tail spikes behind the car" loading="lazy"><figcaption><b>Pop</b>The spikes swing one way, tiles fly out of them.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-f02-wag.jpg" alt="The spikes swung the other way, glowing rainbow, confetti raining" loading="lazy"><figcaption><b>Wag</b>And back the other way, glowing rainbow.</figcaption></figure>
+    <figure><img src="images/2026-12-12-phase-3-f03-buttons.jpg" alt="The ride-again and pick-again buttons over the finish scene" loading="lazy"><figcaption><b>Ride again / pick again</b>As before.</figcaption></figure>
+  </div>
+  <p class="note" style="margin-top:18px">Your “you did it!” waits until the roar has finished, then plays. A bug was waiting here: once real recordings existed, a roar still playing would have silently dropped “you did it!”. If a cheer is still playing when he stops, the roar now waits for it too, instead of being dropped. A second one: tapping ride again straight away would have left “you did it!” holding the voice, and the next intro would have roared in silence. A fresh ride now quiets anything left over from the last one.</p>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Your recordings: drop them in, run one command</h2>
+  <p>Make these four folders inside <code>~/projects/stego/recordings/</code> and put phone voice memos in the right one. Any phone format works. One memo can hold several takes: it gets split at the pauses.</p>
+  <div class="folders">
+    <div class="folder" style="background:var(--yellow)"><b>cheer/</b><span>after each gate and wall: “Go Dylan!”, “Woo-hoo!”</span></div>
+    <div class="folder" style="background:var(--sky)"><b>boost/</b><span>onto the rainbow pad: “Go go go!”, “Zoooom!”</span></div>
+    <div class="folder" style="background:var(--orange)"><b>roar/</b><span>the intro’s roar, and the happy one at the finish</span></div>
+    <div class="folder" style="background:var(--pink)"><b>finish/</b><span>out of the tail: “You did it!”</span></div>
+  </div>
+  <p>Then, in a terminal: <code>cd ~/projects/stego && npm run sounds</code>. It prints one line per clip it made. Each one is trimmed, made mono and leveled to the same loudness as vroom’s voice clips, then the game picks them up by itself. If a moment has several clips, the game shuffles them and never plays the same one twice in a row. Until a moment has a clip, its made-up stand-in sound plays.</p>
+  <p class="note">Checked only with made-up test tones: three takes in one memo with hiss between them, a quiet memo, a too-loud one, and a file in the wrong folder. The tones came out as the right clips at the right loudness. The hiss was left out instead of being boosted into a burst of noise. In the game, the roar played on cue, a skip cut it off, and “you did it!” waited for the roar. Nobody has listened to real voices through it yet. Your memos stay in <code>recordings/</code>, which is never committed. The leveled copies go in <code>public/sounds/</code>; I’ll show you that list before anything is committed.</p>
+</div></section>
+
+<section class="blue"><div class="in two">
+  <div>
+    <h2>Check it on the phone</h2>
+    <ol>
+      <li>In a terminal on the computer (not inside Claude): <code>cd ~/projects/stego && npm run dev</code></li>
+      <li>On the phone, open the printed <b>Network:</b> address with <code>?debug</code> on the end.</li>
+      <li>Pick a vehicle and watch the whole intro without touching. Read the <b>fps</b> while it roars; the corner says <b>intro</b> and the seconds.</li>
+      <li>Ride to the end. Watch the tail wag behind the car, then tap the arrow (ride again).</li>
+      <li>This time, tap once while the camera is up high. It should swoop straight down behind you, without driving off.</li>
+      <li>Hand it to Dylan for one go from the pick screen.</li>
+    </ol>
+    <p class="note" style="margin-top:14px">Still untried from last time: the frame rate over the giant plates (at about 200) and in the finish orbit, and whether the spin down the coiled tail is too much.</p>
+  </div>
+  <div>
+    <h3>Tell me</h3>
+    <ul>
+      <li>Magical or too long? Each part has its own number in <code>src/config.js</code> under <code>intro</code>, so any part can be shortened on its own.</li>
+      <li>Did he watch it, or mash through it? (See the second choice below.)</li>
+      <li>The fps during the roar. That’s the whole creature with its giant see-through plates filling the screen, the heaviest moment yet.</li>
+      <li>Does the waiting face on the pick screen read as a creature, and is the tail wag big enough to notice?</li>
+    </ul>
+  </div>
+</div></section>
+
+<section><div class="in">
+  <h2>One choice for you: does “ride again” replay the intro?</h2>
+  <div class="opts">
+    <div class="opt rec"><div><h3>Every time</h3><span class="tag">what it does now</span></div><div><small>Good</small>The creature wakes up and lets him in on every ride, which is the magic. One tap skips it.</div><div><small>Cost</small>About 8 s before every ride for a kid who wants to go again right now, unless he learns to tap.</div></div>
+    <div class="opt"><div><h3>Only after picking</h3></div><div><small>Good</small>“Ride again” is instant, and the full intro still plays whenever he goes back to the pick screen.</div><div><small>Cost</small>A kid who only presses ride again sees it once per sitting.</div></div>
+    <div class="opt"><div><h3>A short one on ride again</h3></div><div><small>Good</small>Just the roar and the head coming down, about 3 s, from the start line.</div><div><small>Cost</small>A second version to tune.</div></div>
+  </div>
+  <h2 style="margin-top:44px">And a second one: how soon can a tap skip it?</h2>
+  <p>Right now a tap skips from 0.4 s after the camera takes off, about 3 s after he picks. The roar comes at about 5 s. If he’s still mashing from the pick screen, he’ll skip his very first intro before it roars, and then we can’t tell whether it’s magical.</p>
+  <div class="opts">
+    <div class="opt rec"><div><h3>Skippable early</h3><span class="tag">what it does now</span></div><div><small>Good</small>He’s never stuck waiting, and you find out whether he cares to watch it.</div><div><small>Cost</small>A mashing toddler may never see the roar at all.</div></div>
+    <div class="opt"><div><h3>Protect it after picking</h3></div><div><small>Good</small>After a pick, taps are ignored until the head starts coming down, so he always sees the roar and the rainbow. Ride again stays quick to skip.</div><div><small>Cost</small>About 4–5 s of the intro after each pick that he can’t skip.</div></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in two">
+  <div>
+    <h3>Checked</h3>
+    <ul class="ok">
+      <li>All 71 automatic tests: the 41 from before, and 30 new ones for the intro</li>
+      <li>The intro ends exactly in the ride’s head pose, and a skip at any moment lands there too</li>
+      <li>Taps during the trap door never skip it, and the tap that skips never drives</li>
+      <li>The camera never goes under the floor, never jumps, and stays well clear of the creature</li>
+      <li>Six rides in a row through the real buttons, with the intro skipped by tapping</li>
+      <li>One real touchscreen tap picks, then the intro runs, the swoop follows and the next tap drives</li>
+      <li>No new shaders (no stutter), and the intro draws about as much as a boost does</li>
+      <li>The production build, with the same checks run on it</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Not checked: only the phone can say</h3>
+    <ul class="no">
+      <li>Frame rate during the roar view and the finish</li>
+      <li>How the sounds actually sound, and that your phone plays them. The test browser plays sound without being tapped, so it proves nothing there.</li>
+      <li>Real voice memos through <code>npm run sounds</code></li>
+      <li>The wag in motion. The stills and a measurement show it swings about 2 m and settles back exactly.</li>
+    </ul>
+  </div>
+</div></section>
+
+<footer><div class="in">Stego · phase 3 review · stills from the game in a headless browser, at phone size. No photos.</div></footer>
+</body>
+</html>

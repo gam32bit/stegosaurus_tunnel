@@ -62,7 +62,7 @@ export class TunnelCam {
 
   shake(amp) { this.shakeAmp = Math.max(this.shakeAmp, amp); this.shakeT = 0.35; }
 
-  reset() { this.finishK = 0; this.orbit = 0; this.boost = 0; this.lx = 0; this.bend = 0; this.swoopDur = 0; this.swoopT = 0; }
+  reset() { this.finishK = 0; this.orbit = 0; this.boost = 0; this.lx = 0; this.bend = 0; this.swoopDur = 0; this.swoopT = 0; this._applyFov(true); }
 
   update(dt, rider) {
     const c = this.c, k = Math.min(1, dt * c.damp);

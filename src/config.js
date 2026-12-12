@@ -128,6 +128,49 @@ export const CFG = {
   pick: {
     spin: 0.5,              // how fast the two vehicles turn on their spots (radians/s)
     react: 1.3,             // seconds of flashing/tooting before the ride sets up
-    swoop: 1.4,             // seconds for the camera to swoop down behind the chosen one
+    leave: 1.4,             // seconds for the trap door to swallow the other one while the
+                            // chosen one rides its ring to the start line (the camera holds still)
+  },
+
+  // ---- the intro: the creature comes alive before every ride
+  // While he waits at the start line, the creature stands with its head up and
+  // its mouth shut. Then, in order (seconds):
+  //   hold → the camera flies up and round the creature → it ROARS (head
+  //   shakes, a rainbow wave runs from its head to the tip of its tail) → it
+  //   opens wide and lowers its head until the jaw lies on the floor → the
+  //   camera swoops down behind him. ≈ 9 s from picking to driving.
+  // A tap skips straight to the swoop (but not in the first `skipAfter` s of
+  // the flight, so the taps that picked his vehicle don't skip it by accident).
+  intro: {
+    holdAgain: 0.5,         // pause before flying off on "ride again" (picking uses pick.leave)
+    fly: 2.6,               // the camera rising and arcing out to see the whole creature
+    roar: 1.7,              // the roar: mouth wide, head shaking
+    lower: 2.2,             // opening up and lowering the head to the floor
+    swoop: 1.4,             // the camera swooping down behind his vehicle
+    skipAfter: 0.4,         // taps can't skip until this long after the camera starts to fly
+                            // (make it 99 to make the intro unskippable)
+    skipSwoop: 0.8,         // after a skip, how quickly the camera gets behind him
+    headUp: 12,             // how far the head is raised while he waits (degrees)
+    roarUp: 26,             // …and how far it rears up as it roars
+    waveSpeed: 210,         // how fast the roar's rainbow runs down the body (m/s)
+    arc: 20,                // how far round to the creature's side the camera swings as it
+                            // rises (degrees). A full circle doesn't fit an upright phone:
+                            // side-on, the creature is far too long to fit on the screen
+    // how far the camera can see while it's up high showing the whole creature
+    // (in the ride it's cam.fogStart → cam.fogEnd)
+    fogStart: 170, fogEnd: 560,
+  },
+
+  // ---- the finish: out of the tail
+  finish: {
+    wag: 2.2,               // how far the tail tip swishes side to side (m)
+    wagRate: 2.4,           // swishes per second
+    wagLength: 40,          // how much of the tail (from the tip, m) joins the wag
+    wagTime: 4.5,           // how long it wags for (s)
+    confetti: 90,           // tiles that burst out of the tail spikes and over the car
+    waveSpeed: 70,          // the rainbow running from the tail tip back up the body (m/s;
+                            // slower than the roar's, so it's still on the tail behind the car)
+    buttonsAfter: 1.6,      // seconds after the car stops before ride again / pick again appear
+    voiceAfter: 1.2,        // the "you did it!" clip waits this long after the happy roar starts
   },
 };

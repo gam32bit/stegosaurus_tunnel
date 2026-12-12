@@ -3,21 +3,20 @@
 ## Now
 _Updated 2026-12-12_
 
-- **Works:** pick the blue car or the train, then ride a creature that now
-  looks like a stegosaurus: up its arched, plated back to 24 m, over the
-  hips, three times round its coiled tail, and out the straight tip. All
-  tests and six replayed rides pass. Review page:
-  https://claude.ai/artifact/8hRexSFJgVmTz4wFD7cfSD (private).
-- **Not yet tried on the phone:** the whole new shape. Two things only the
-  phone can answer: does it hold 60 fps with the giant see-through plates
-  overhead (read `?debug` on the pick screen, at about 200 m and in the
-  finish orbit), and is the boosted spin into the tightest loop fun or too
-  much? If too much: let the boost run out before the coil, or loosen it
-  (`coilTight`/`coilLoose`), as laid out on the review page. The one-tap
-  distance and longer tap sounds from earlier today are also still untried.
-- **Next:** Joseph's phone check and spin decision, then phase 3 (~Dec 19):
-  the living intro, the finish celebration and his voice recordings, which
-  he'll add to `recordings/` later this week.
+- **Works:** pick the car or the train, and the stegosaurus comes alive: the
+  camera flies up, it roars, a rainbow runs down its body, and it lowers its
+  head to let him in (a tap skips it). The ride is as before. At the finish
+  the tail wags, tile confetti pops and it gives a happy roar. All tests pass.
+  Review page: https://claude.ai/artifact/FXxnJ4oH4qymn5GowLhh5u (private).
+- **Not yet tried on the phone:** the intro, the finish, and the climb and
+  coil from earlier today. Frame rate during the roar (`?debug`), how every
+  sound actually sounds, and the tail wag in motion. `npm run sounds` has
+  only been run on made-up test tones, never real voices.
+- **Waiting on Joseph:** is the intro magical or too long; should ride again
+  replay it; should taps be ignored until the head starts down after a pick.
+- **Next:** his phone check and those calls, then his voice memos into
+  `recordings/` → `npm run sounds` (show him the `public/sounds/` file list
+  before staging; family voices). Then phase 4, the centipede.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
@@ -114,3 +113,22 @@ inside the tunnel.
 Not verified: GPU load from the big translucent plates (headless counts draw
 calls, not overdraw), and whether about 170°/s of boosted spin at the top of
 the coil is fun for a toddler.
+
+## 2026-12-12 — phase 3: the creature comes alive
+The plan's full circle round the creature didn't survive a portrait phone:
+side-on the creature is far too long, so most of the circle showed a slice of
+body with no head. The camera rises from the pick view and swings 20° round
+instead. On the pick screen a head raised 24° read as a tower of tiles from
+down at the vehicles, so it waits at 12° and rears to 26° only for the roar.
+The head now hangs on a neck hinge with its ride pose unchanged; a check
+against the previous commit found 0 of 928 tiles moved mid-ride. Taps are
+ignored until 0.4 s after the camera takes off, so the pick taps can't skip
+it, and the skipping tap never drives. Whether a mashing toddler should be
+able to skip his first intro before it roars is still Joseph's call. Timers
+for the finish buttons and voices now run on the game clock, not setTimeout,
+so the frozen-clock test scripts see what the phone sees. Longer test clips
+turned up two silent-sound bugs that short ones had missed: the happy roar was
+dropped when a cheer was still talking, and a quick ride again left "you did
+it!" holding the voice, so the next intro roared in silence (`sfx.quiet()` on
+restart). `npm run sounds` drops takes that are only background hiss, which it
+otherwise boosted by 48 dB into a burst of noise.

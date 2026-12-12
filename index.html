@@ -60,8 +60,8 @@
     @keyframes pickout { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.15); } }
     @keyframes pickpop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
     @keyframes pickflash { from { transform: scale(1); } to { transform: scale(1.08); } } /* size only: cheap to animate */
-    body[data-mode="pick"] #pips, body[data-mode="swoop"] #pips,
-    body[data-mode="pick"] #restart, body[data-mode="swoop"] #restart { display: none; }
+    body[data-mode="pick"] #pips, body[data-mode="intro"] #pips, body[data-mode="swoop"] #pips,
+    body[data-mode="pick"] #restart, body[data-mode="intro"] #restart, body[data-mode="swoop"] #restart { display: none; }
     #restart { top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
                width: 44px; height: 44px; opacity: .8; }
     #debug { position: fixed; bottom: calc(70px + env(safe-area-inset-bottom)); left: 12px; display: none;

@@ -14,15 +14,26 @@ npm install
 npm run dev      # then open the printed address (Network: … on a phone)
 npm run smoke    # logic tests
 npm run build    # static build into dist/
+npm run sounds   # voice memos in recordings/ → the game's sounds (see below)
 ```
 
 The game opens on a pick screen: tap the left half for the car, the right half
-for the train. Extras while `npm run dev` is running:
+for the train. The creature then comes alive (it roars and lowers its head to
+let him in); a tap skips that. Extras while `npm run dev` is running:
 
 - `…/studio.html`: each vehicle on its own, to turn and compare with the real
   toys (dev only, not in the build)
-- `?v=car` or `?v=train`: skip the pick screen
+- `?v=car` or `?v=train`: skip the pick screen and the intro
+- `?nointro`: ride again goes straight to the start line
 - `?debug`: frame rate and speed in the corner
 
-All the feel numbers (speed, taps, boost, steering, camera, sounds) are in
-`src/config.js`, with a plain-language comment on each.
+All the feel numbers (speed, taps, boost, steering, camera, sounds, the intro's
+timings) are in `src/config.js`, with a plain-language comment on each.
+
+## Recordings
+Put voice memos in `recordings/cheer/`, `recordings/boost/`, `recordings/roar/`
+or `recordings/finish/` (any phone format), then run `npm run sounds`. Each memo
+is split at its pauses into separate clips, trimmed, leveled to match vroom's
+voices, and saved in `public/sounds/` with a `clips.json` list the game reads.
+Until a moment has clips, a made-up stand-in sound plays for it.
+`recordings/` itself is never committed.

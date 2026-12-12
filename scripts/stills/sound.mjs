@@ -1,5 +1,5 @@
-// The pick screen with a real touchscreen: one tap picks, the swoop follows,
-// the next tap drives. It also asks: does ONE tap turn the sound on? Chrome only
+// The pick screen with a real touchscreen: one tap picks, the intro and the
+// swoop follow, the next tap drives. It also asks: does ONE tap turn the sound on? Chrome only
 // lets sound start after a real touch (and counts a touch when the finger
 // lifts), so this runs WITHOUT the autoplay flag the still scripts use, with
 // a touchscreen, and taps like a finger. Same setup as shots.mjs:
@@ -55,10 +55,10 @@ const soundCheck = (name, ok, detail) => (enforced ? check(name, ok, detail) : c
   const st = await audio(page);
   soundCheck('one tap on the train starts the sound', st === 'running', `audio ${st}`);
   check('…and picks the train', (await page.evaluate(() => window.__game.pick.chosen)) === 'train');
-  // show-off + swoop (2.7 s of game time; this software-drawn browser runs
-  // the game slower than real time, so wait for it rather than a fixed time)
+  // show-off + intro + swoop (~10.6 s of game time; this software-drawn browser
+  // runs the game slower than real time, so wait for it rather than a fixed time)
   const t0 = Date.now();
-  await page.waitForFunction(() => window.__game.state === 'ready', null, { timeout: 12000, polling: 100 }).catch(() => {});
+  await page.waitForFunction(() => window.__game.state === 'ready', null, { timeout: 45000, polling: 100 }).catch(() => {});
   check('…then the ride is ready behind it', (await page.evaluate(() => [window.__game.state, window.__game.vehicle].join())) === 'ready,train',
     `after ${((Date.now() - t0) / 1000).toFixed(1)} s real time`);
   // the next tap drives

@@ -1,5 +1,5 @@
-// Phase 2 stills: the pick screen, the show-off, the swoop, and a whole ride
-// in the train. Same setup as shots.mjs:
+// Phase 2 stills: the pick screen, the show-off, the intro (phase 3: see
+// intro.mjs for its own stills), and a whole ride in the train. Same setup as shots.mjs:
 //   npx vite --port 5199 --strictPort & sleep 3; \
 //   HOME=$TMPDIR XDG_CONFIG_HOME=$TMPDIR node scripts/stills/pick.mjs <out-dir>; kill %1
 const { chromium } = await import('playwright-core').catch(() =>
@@ -32,8 +32,8 @@ await shot('p03-train-picked');
 await adv(1.0);
 await shot('p04-showoff-end');
 await adv(0.5);
-await shot('p05-swoop');
-await adv(1.2);
+await shot('p05-intro-trap-door');
+await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'ready' && n++ < 1200) g.advance(1 / 60, { render: false }); g.render(); });
 await shot('p06-ready');
 
 const go = (target, extra = 0) => page.evaluate(([target, extra]) => {

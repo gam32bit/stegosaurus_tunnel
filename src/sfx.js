@@ -3,15 +3,17 @@
 // once after that, and every sound has a synthesized stand-in that plays
 // until — or instead of — the recording.
 //
-// CLIP GROUPS: list recorded files (public/sounds/<name>.mp3) under the moment
-// they belong to. When a group has clips, one is picked at random (never the
-// same one twice in a row) instead of the stand-in. Joseph's recordings
-// (cheers, "go go go", roars, "you did it") get listed here as they arrive.
+// CLIP GROUPS: recorded files (public/sounds/<name>.mp3) by the moment they
+// belong to. When a group has clips, one is picked at random (never the same
+// one twice in a row) instead of the stand-in. Nobody edits these lists by
+// hand: `npm run sounds` turns the voice memos in recordings/<group>/ into
+// leveled mp3s and writes public/sounds/clips.json, which is read at the
+// first tap and added here. (A name listed here directly also works.)
 export const CLIP_GROUPS = {
   cheer: [],     // after each gate or wall
   boost: [],     // driving onto the rainbow pad
-  roar: [],      // the creature
-  finish: [],    // out of the tail
+  roar: [],      // the creature: the intro's roar, and the happy one at the finish
+  finish: [],    // out of the tail ("you did it!")
 };
 export const CLIP_GAIN = 0.9;
 
@@ -23,6 +25,8 @@ export class Sfx {
     this.last = {};
     this.loading = false;
     this.busyUntil = 0; // a voice clip is playing until then — never stack voices
+    this.roarNow = null; // the roar that's sounding right now (a skip cuts it off)
+    this.live = new Set(); // recorded clips playing or queued to play (a fresh ride silences them)
     this.eng = null;    // the car's engine voice, made once
     this.engAt = 0;
     this.lastChuff = 0;
@@ -50,19 +54,32 @@ export class Sfx {
   _load() {
     if (this.loading || !this.ctx) return;
     this.loading = true;
-    for (const name of Object.values(CLIP_GROUPS).flat())
+    const fetchClip = (name) =>
       fetch(`sounds/${name}.mp3`)
         .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject()))
         .then((b) => this.ctx.decodeAudioData(b))
         .then((buf) => this.clips.set(name, buf))
         .catch(() => {}); // a missing clip just means the stand-in plays
+    // the list `npm run sounds` wrote (none yet = stand-ins only)
+    fetch('sounds/clips.json')
+      .then((r) => (r.ok ? r.json() : {}))
+      .catch(() => ({}))
+      .then((list) => {
+        for (const [group, names] of Object.entries(list ?? {}))
+          if (CLIP_GROUPS[group] && Array.isArray(names))
+            for (const n of names) if (!CLIP_GROUPS[group].includes(n)) CLIP_GROUPS[group].push(n);
+        for (const name of Object.values(CLIP_GROUPS).flat()) fetchClip(name);
+      });
   }
 
-  // plays a random recorded clip from the group; false if none is ready
-  _group(group) {
+  // plays a random recorded clip from the group; false if none is ready.
+  // If someone's already talking it stays quiet — or, with wait, it queues up
+  // to speak right after them (the finish's "you did it!" after the roar).
+  _group(group, wait = false) {
     const ready = CLIP_GROUPS[group].filter((n) => this.clips.has(n));
     if (!ready.length) return false;
-    if (this.ctx.currentTime < this.busyUntil) return true; // someone's already talking
+    const now = this.ctx.currentTime;
+    if (now < this.busyUntil && !wait) return true; // someone's already talking
     let pick = ready[(Math.random() * ready.length) | 0];
     if (ready.length > 1 && pick === this.last[group]) pick = ready[(ready.indexOf(pick) + 1) % ready.length];
     this.last[group] = pick;
@@ -73,9 +90,54 @@ export class Sfx {
     g.gain.value = CLIP_GAIN;
     src.connect(g);
     g.connect(this.ctx.destination);
-    src.start();
-    this.busyUntil = this.ctx.currentTime + buf.duration + 0.3;
+    const at = Math.max(now, this.busyUntil - 0.15); // (the gap after a clip is 0.3 s; a queued one only needs half)
+    src.start(at);
+    this.busyUntil = at + buf.duration + 0.3;
+    this.lastClip = { src, g, group, until: this.busyUntil };
+    this.live.add(this.lastClip);
+    const clip = this.lastClip;
+    src.onended = () => this.live.delete(clip);
     return true;
+  }
+
+  // a fresh ride: anything still talking from the last one (the happy roar,
+  // a "you did it!" queued behind it) stops now, and the next voice — the
+  // intro's roar — is free to speak
+  quiet() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    for (const c of this.live) {
+      c.g.gain.cancelScheduledValues(t);
+      c.g.gain.setTargetAtTime(0, t, 0.03);
+      try { c.src.stop(t + 0.15); } catch { /* already stopped */ }
+    }
+    this.live.clear();
+    if (this.roarNow) { this.roarNow.gain.cancelScheduledValues(t); this.roarNow.gain.setTargetAtTime(0, t, 0.03); this.roarNow = null; }
+    this.busyUntil = t;
+  }
+
+  // a spoken line (finish = "you did it!"); waits its turn if someone's talking
+  voice(group) {
+    if (!this._ensure()) return false;
+    return this._group(group, true);
+  }
+
+  // the intro was skipped: cut the roar off (and let the next voice speak)
+  hush() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (this.roarNow) {
+      const g = this.roarNow.gain;
+      if (g.cancelAndHoldAtTime) g.cancelAndHoldAtTime(t); else g.cancelScheduledValues(t);
+      g.setTargetAtTime(0, t, 0.04);
+      this.roarNow = null;
+    }
+    if (this.lastClip?.group === 'roar' && t < this.lastClip.until) {
+      const g = this.lastClip.g.gain;
+      g.cancelScheduledValues(t);
+      g.setTargetAtTime(0, t, 0.04);
+      this.busyUntil = t;
+    }
   }
 
   // ---- little synth helpers ----
@@ -106,7 +168,7 @@ export class Sfx {
     return this.noise;
   }
 
-  _noise(t, dur, amp, type, freq, q = 1, f1 = null) {
+  _noise(t, dur, amp, type, freq, q = 1, f1 = null, dest = this.ctx.destination) {
     const src = this.ctx.createBufferSource();
     src.buffer = this._noiseBuf();
     src.loop = true;
@@ -123,7 +185,7 @@ export class Sfx {
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f);
     f.connect(g);
-    g.connect(this.ctx.destination);
+    g.connect(dest);
     src.start(t, Math.random() * 1.9);
     src.stop(t + dur + 0.05);
   }
@@ -409,18 +471,23 @@ export class Sfx {
     this._group('boost');
   }
 
-  // stand-in roar: a low growl that swells and rumbles
+  // the creature's roar (a recording if there is one; this growl if not).
+  // The happy one at the finish waits for a cheer that's still talking
+  // rather than being dropped; the intro's plays on cue.
   roar(happy = false) {
     if (!this._ensure()) return;
-    if (this._group('roar')) return;
+    if (this._group('roar', happy)) return;
     const t = this.ctx.currentTime;
     const dur = happy ? 1.1 : 1.6;
+    const bus = this.ctx.createGain(); // everything in the roar goes through here, so a skip can silence it
+    bus.connect(this.ctx.destination);
+    this.roarNow = bus;
     const filt = this.ctx.createBiquadFilter();
     filt.type = 'lowpass';
     filt.frequency.setValueAtTime(500, t);
     filt.frequency.linearRampToValueAtTime(1300, t + dur * 0.4);
     filt.frequency.linearRampToValueAtTime(400, t + dur);
-    filt.connect(this.ctx.destination);
+    filt.connect(bus);
     const lfo = this.ctx.createOscillator();
     lfo.frequency.value = 24;
     const lfoG = this.ctx.createGain();
@@ -444,10 +511,34 @@ export class Sfx {
     }
     lfo.start(t);
     lfo.stop(t + dur + 0.05);
-    this._noise(t, dur, 0.12, 'lowpass', 700);
+    this._noise(t, dur, 0.12, 'lowpass', 700, 1, null, bus);
   }
 
-  // out the tail: a little fanfare, then the "you did it!" clip
+  // the jaw landing on the floor: a soft, deep thump
+  thud() {
+    if (!this._ensure()) return;
+    const t = this.ctx.currentTime;
+    this._tone('sine', 90, 38, t, 0.45, 0.35);
+    this._noise(t, 0.25, 0.18, 'lowpass', 260);
+  }
+
+  // the camera taking off: a soft rising rush of air (no voice clip)
+  swoosh() {
+    if (!this._ensure()) return;
+    const t = this.ctx.currentTime;
+    this._noise(t, 1.3, 0.16, 'bandpass', 300, 0.9, 1600);
+  }
+
+  // the roar's rainbow running down the body: a long sparkly run upward
+  shimmer() {
+    if (!this._ensure()) return;
+    const t0 = this.ctx.currentTime;
+    const notes = [523, 659, 784, 988, 1175, 1319, 1568, 1976, 2349, 2637];
+    notes.forEach((f, i) => this._tone('sine', f, f, t0 + i * 0.11, 0.5, 0.06));
+  }
+
+  // out the tail: a little fanfare (the "you did it!" clip comes after the
+  // creature's happy roar: main.js, celebrate())
   fanfare() {
     if (!this._ensure()) return;
     const t0 = this.ctx.currentTime;
@@ -455,6 +546,5 @@ export class Sfx {
       this._tone('triangle', f, f, t0 + dt, dur + 0.2, 0.14);
       this._tone('sawtooth', f / 2, f / 2, t0 + dt, dur + 0.1, 0.03);
     });
-    setTimeout(() => this._group('finish'), 900);
   }
 }

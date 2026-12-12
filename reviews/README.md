@@ -7,6 +7,15 @@ browser, with its stills in `images/`.
 **These stay private.** No family photos or reference pictures are embedded;
 the stills are all from the game.
 
+- **[Phase 3: the creature comes alive](2026-12-12-phase-3-the-creature-comes-alive.html)** — 12 December 2026  
+  Source artifact: <https://claude.ai/artifact/FXxnJ4oH4qymn5GowLhh5u> (private)  
+  The intro (waiting head-up, the camera flies up, the roar and rainbow, the
+  head lowering, the swoop), tap-to-skip, the finish's tail wag and tile
+  confetti, and how voice memos become game sounds. Asks whether the intro is
+  magical or too long, for fps during the roar, and whether ride again should
+  replay it.  
+  *Game stills only.*
+
 - **[The climb and the coiled tail](2026-12-12-climb-and-coiled-tail.html)** — 12 December 2026  
   Source artifact: <https://claude.ai/artifact/8hRexSFJgVmTz4wFD7cfSD> (private)  
   The creature rebuilt to look like a stegosaurus: before/after portraits, the

@@ -14,16 +14,23 @@ import { Sfx } from './sfx.js';
 import { Sparkles } from './sparkles.js';
 import { planCourse, CourseBrain, Course } from './checkpoints.js';
 import { TileSet, place, PALETTE } from './tiles.js';
+import { planIntro, IntroClock, restPose, RIDE_POSE } from './intro.js';
 
-// The stegosaurus ride. First he picks the blue car or the train (pick.js);
-// the camera swoops down behind it outside the open mouth. Tap to go, through
-// the gates and walls, over the rainbow pads, out under the tail to a little
-// celebration, a ride-again button and a pick-again button.
+// The stegosaurus ride. First he picks the blue car or the train (pick.js),
+// while the creature stands waiting, head up and mouth shut. Then it comes
+// alive (intro.js): the camera flies up and round it, it roars, a rainbow runs
+// down its body, it opens wide and lowers its head to the floor, and the camera
+// swoops down behind him. Tap to go, through the gates and walls, over the
+// rainbow pads, out the tail to a celebration — the tail wags, tile confetti
+// pops out of its spikes — then a ride-again button and a pick-again button.
 //
-// States: pick → swoop → ready → ride → finish.
+// States: pick → intro → swoop → ready → ride → finish.
+// Every timed thing after the pick runs on the game's own clock (later()), so
+// test scripts that step the game see exactly what a phone would.
 //
 // URL extras for grown-ups: ?debug (speed/fps overlay), ?auto (drives itself),
-// ?v=car or ?v=train (skip the pick screen), ?s=200 (start partway along),
+// ?v=car or ?v=train (skip the pick screen AND the intro), ?s=200 (start
+// partway along), ?nointro (ride again goes straight to the start line),
 // ?freeze (no clock — for test screenshots).
 const params = new URLSearchParams(location.search);
 const BG = 0x0c0e15;
@@ -74,31 +81,35 @@ scene.add(camera); // so the speed lines riding on it get drawn
 const speedLines = new SpeedLines(camera, CFG);
 const pick = new PickScreen(scene, track, vehicles, CFG);
 
-// ---- finish confetti: a burst of little tiles ------------------------------
+// ---- finish confetti: tiles popping out of the tail spikes -------------------
+// Each burst point (the spike tips, the car) shoots its share of tiles up and
+// out; they tumble down, bounce on the floor and shrink away.
 const confetti = (() => {
   const root = new THREE.Group();
   scene.add(root);
   const sets = [new TileSet('sq'), new TileSet('tri')];
   const pieces = [];
-  for (let i = 0; i < 48; i++) {
+  for (let i = 0; i < CFG.finish.confetti; i++) {
     const nd = new THREE.Object3D();
     nd.scale.setScalar(0);
     root.add(nd);
-    sets[i % 2].add(nd, place({ size: 0.55 }), PALETTE[i % PALETTE.length]);
-    pieces.push({ nd, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 99 });
+    sets[i % 2].add(nd, place({ size: 1 }), PALETTE[i % PALETTE.length]);
+    pieces.push({ nd, vel: new THREE.Vector3(), spin: new THREE.Vector3(), life: 99, size: 0.45 + 0.5 * ((i * 0.618) % 1) });
   }
   root.updateMatrixWorld(true);
   sets.forEach((s) => { s.build(scene); s.mesh.renderOrder = 3; });
   return {
-    burst(at) {
-      for (const p of pieces) {
-        p.nd.position.copy(at).add(new THREE.Vector3(0, 1, 0));
-        const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 5;
-        p.vel.set(Math.cos(a) * r, 7 + Math.random() * 7, Math.sin(a) * r);
+    burst(points) {
+      pieces.forEach((p, i) => {
+        const from = points[i % points.length];
+        const low = from.y < 2; // from the car: a fountain; from up on a spike: a popper
+        p.nd.position.copy(from).add(new THREE.Vector3(0, low ? 1 : 0, 0));
+        const a = Math.random() * Math.PI * 2, r = (low ? 2 : 3) + Math.random() * (low ? 5 : 7);
+        p.vel.set(Math.cos(a) * r, (low ? 7 : 4) + Math.random() * 7, Math.sin(a) * r);
         p.spin.set(Math.random() * 10 - 5, Math.random() * 10 - 5, Math.random() * 10 - 5);
         p.life = 0;
-        p.nd.scale.setScalar(1);
-      }
+        p.nd.scale.setScalar(p.size);
+      });
     },
     update(dt) {
       for (const p of pieces) {
@@ -108,7 +119,7 @@ const confetti = (() => {
         p.nd.position.addScaledVector(p.vel, dt);
         if (p.nd.position.y < 0.1) { p.nd.position.y = 0.1; p.vel.multiplyScalar(0.5); p.vel.y = Math.abs(p.vel.y); }
         p.nd.rotation.x += p.spin.x * dt; p.nd.rotation.y += p.spin.y * dt; p.nd.rotation.z += p.spin.z * dt;
-        if (p.life > 5) p.nd.scale.setScalar(Math.max(0, 6 - p.life));
+        if (p.life > 5) p.nd.scale.setScalar(p.size * Math.max(0, 6 - p.life));
       }
       root.updateMatrixWorld(true);
       sets.forEach((s) => s.syncMatrices());
@@ -168,9 +179,27 @@ function makePickAgainPicture() {
   document.querySelector('#pickagain img').src = url;
 }
 
-// ---- game state -------------------------------------------------------------
-let state = 'pick'; // pick → swoop → ready → ride → finish
+// ---- the game's own timers (not setTimeout: they pause with the game, and a
+// fresh ride clears them, so nothing from the last ride fires into this one)
 let t = 0;
+let timers = [];
+const later = (sec, fn) => timers.push({ at: t + sec, fn });
+function runTimers() {
+  if (!timers.length) return;
+  const due = timers.filter((tm) => tm.at <= t);
+  timers = timers.filter((tm) => tm.at > t);
+  for (const tm of due) tm.fn();
+}
+
+// ---- game state -------------------------------------------------------------
+let state = 'pick'; // pick → intro → swoop → ready → ride → finish
+let intro = null;   // the intro's clock while the creature comes alive
+let leaving = false; // the pick screen's trap door / glide still playing
+const look = new THREE.Vector3(); // where the camera is looking during the intro
+const setFog = (k) => {
+  scene.fog.near = THREE.MathUtils.lerp(CFG.cam.fogStart, CFG.intro.fogStart, k);
+  scene.fog.far = THREE.MathUtils.lerp(CFG.cam.fogEnd, CFG.intro.fogEnd, k);
+};
 const hint = document.getElementById('hint');
 const again = document.getElementById('again');
 const pickAgain = document.getElementById('pickagain');
@@ -180,8 +209,16 @@ const startPos = new THREE.Vector3();
 let hintShown = false;
 const ui = (mode) => { document.body.dataset.mode = mode; }; // index.html shows/hides buttons by mode
 
-// put the chosen vehicle on the start line, everything else back as new
+// put the chosen vehicle on the start line, everything else back as new:
+// the creature's head down and mouth open, ready to drive straight in
 function restart() {
+  timers = [];
+  sfx.quiet(); // nothing from the last ride talks over this one
+  intro = null;
+  leaving = false;
+  setFog(0);
+  stego.calm();
+  stego.pose(RIDE_POSE);
   rider.reset(Number(params.get('s')) || track.marks.start);
   rider.maxLane = ride.maxLane;
   rider.onFinish = onFinish;
@@ -211,9 +248,11 @@ function showHint() {
   hint.style.opacity = '1';
 }
 
-// back to the pick screen: both vehicles on their spots, camera up high
+// back to the pick screen: both vehicles on their spots, camera up high, the
+// creature standing waiting with its head up and its mouth shut
 function toPick() {
   restart(); // walls standing, pips empty, confetti gone
+  stego.pose(restPose(CFG));
   sfx.engineOff();
   picked.className = '';
   pick.enter();
@@ -241,7 +280,8 @@ function choose(name) {
   else { sfx.chugga(); setTimeout(() => { if (pick.chosen === 'train') sfx.toot(2); }, 820); } // "chugga-chugga, toot toot"
 }
 
-// the show-off is over: the other one leaves, the camera swoops in
+// the show-off is over: the other one drops through its trap door, the chosen
+// one rides to the start line, and the creature comes alive
 function setOff() {
   ride = vehicles[pick.chosen];
   // the same fresh start as ride-again, except both vehicles stay where they
@@ -250,15 +290,44 @@ function setOff() {
   restart();
   for (const [v, pos, yaw] of where) { v.group.visible = true; v.group.position.copy(pos); v.group.rotation.set(0, yaw, 0); }
   startPos.copy(rider.pos);
-  cam.swoopFrom(pick.camLook, CFG.pick.swoop);
   pick.leave();
-  state = 'swoop';
-  ui('swoop');
+  leaving = true;
+  startIntro(CFG.pick.leave, pick.camLook);
 }
 
+// the creature comes alive (see intro.js); the camera flies from where it is
+function startIntro(hold, lookingAt) {
+  stego.calm();
+  stego.pose(restPose(CFG));
+  intro = new IntroClock(planIntro(track, CFG, { pos: camera.position, look: lookingAt }, hold));
+  look.copy(lookingAt);
+  state = 'intro';
+  ui('intro');
+}
+
+// what the intro says to do, as it happens
+function introCue(cue) {
+  if (cue === 'fly') { sfx.swoosh(); bannerOut(); }
+  else if (cue === 'roar') sfx.roar();
+  else if (cue === 'wave') { stego.wave(t); sfx.shimmer(); }
+  else if (cue === 'thud') sfx.thud();
+  else if (cue === 'skip') { sfx.hush(); stego.calm(); bannerOut(); }
+  else if (cue === 'done') {
+    stego.pose(RIDE_POSE);
+    setFog(0);
+    cam.swoopFrom(look, intro.skipped ? CFG.intro.skipSwoop : CFG.intro.swoop);
+    intro = null;
+    state = 'swoop';
+    ui('swoop');
+  }
+}
+const bannerOut = () => { if (picked.className.includes('show')) picked.className = picked.className.replace('show', 'out'); };
+
 // crossing the line: fanfare and stars right away; once the car has pulled
-// up, the creature roars happily, tiles burst like confetti, and the
-// ride-again button pops in
+// up, the creature roars happily and wags its tail, a rainbow runs from the
+// tip of its tail back up its body, tiles pop out of its tail spikes like
+// confetti, "you did it!" plays once the roar is done, and the ride-again
+// and pick-again buttons pop in
 let celebrated = false;
 function onFinish() {
   state = 'finish';
@@ -270,11 +339,13 @@ function onFinish() {
 function celebrate() {
   celebrated = true;
   sfx.roar(true);
-  stego.flash(track.marks.bodyEnd - 20, t, 1);
-  confetti.burst(rider.pos);
+  stego.wag(t);
+  stego.wave(t, track.marks.bodyEnd + 10, -CFG.finish.waveSpeed);
+  confetti.burst([...stego.spikeTips(), rider.pos.clone()]);
   sparkles.fountain(rider.pos);
-  setTimeout(() => sparkles.fountain(rider.pos), 350);
-  setTimeout(() => { if (state === 'finish') { again.classList.add('show'); pickAgain.classList.add('show'); } }, 1600);
+  later(0.35, () => sparkles.fountain(rider.pos));
+  later(CFG.finish.voiceAfter, () => sfx.voice('finish'));
+  later(CFG.finish.buttonsAfter, () => { if (state === 'finish') { again.classList.add('show'); pickAgain.classList.add('show'); } });
 }
 
 // the train's steady "CHUFF-chuff", on the same beat as its puffs of steam
@@ -288,6 +359,7 @@ const controls = new Controls(document.body, CFG);
 controls.onRelease = () => sfx.unlock(); // a phone only lets sound start when a finger lifts
 controls.onPedal = () => {
   sfx.unlock();
+  if (state === 'intro') { intro.tap(); return; } // a tap skips the intro (after a moment) — it never drives
   if (state !== 'ready' && state !== 'ride') return; // taps only drive during the ride
   if (state === 'ready') hint.style.opacity = '0';
   state = 'ride';
@@ -298,11 +370,20 @@ controls.onPedal = () => {
   back.set(-Math.sin(rider.yaw), 0, -Math.cos(rider.yaw));
   sparkles.burst(rider.pos, back, rider.boostK > 0);
 };
-// ride again, same vehicle: no rings left on the floor from the pick screen
-function rideAgain() { restart(); pick.hide(); }
+// ride again, same vehicle: back in front of the creature, which stands up
+// again and comes alive as before (no rings left from the pick screen)
+function rideAgain() {
+  restart();
+  pick.hide();
+  if (params.has('nointro')) return;
+  pick.pose(camera); // the pick screen's view: his vehicle at the start line, the creature behind
+  startIntro(CFG.intro.holdAgain, pick.camLook);
+}
+// start over mid-ride: straight back to the start line, no intro
+function startOver() { restart(); pick.hide(); }
 again.addEventListener('click', () => { sfx.unlock(); rideAgain(); });
 pickAgain.addEventListener('click', () => { sfx.unlock(); toPick(); });
-document.getElementById('restart').addEventListener('click', () => { sfx.unlock(); rideAgain(); });
+document.getElementById('restart').addEventListener('click', () => { sfx.unlock(); startOver(); });
 document.getElementById('pickcar').addEventListener('click', () => choose('car'));
 document.getElementById('picktrain').addEventListener('click', () => choose('train'));
 
@@ -342,26 +423,51 @@ function handle(ev) {
 function tick(dt) {
   t += dt;
   controls.update(dt);
+  runTimers();
   const auto = params.has('auto');
-  stego.update(t, rider.s, rider.boostK);
   course.update(dt, t);
 
-  if (state === 'pick' || state === 'swoop') {
-    if (state === 'pick') pick.pose(camera); // (re-fits if the phone turns)
-    if (state === 'pick' && pick.ready) setOff();
-    if (pick.update(dt, startPos, rider.yaw) && state === 'swoop') {
-      for (const v of Object.values(vehicles)) v.group.visible = v === ride;
-      state = 'ready';
-      ui('ride');
-      picked.className = picked.className.replace('show', 'out'); // fade the banner away
-      showHint();
+  if (state === 'pick' || state === 'intro' || state === 'swoop') {
+    if (state === 'pick') {
+      pick.pose(camera); // (re-fits if the phone turns)
+      pick.update(dt, startPos, rider.yaw);
+      if (pick.ready) setOff();
+    } else if (leaving) {
+      // the trap door and the glide to the start line, under the intro's hold
+      if (pick.update(dt, startPos, rider.yaw)) {
+        leaving = false;
+        for (const v of Object.values(vehicles)) v.group.visible = v === ride;
+      }
+    } else {
+      ride.update(dt, 0, 0, 0); // waiting at the start line: lights flashing, steam puffing
+      pick.trail(dt, false);    // its ring glowing under it
     }
-    if (state === 'swoop') cam.update(dt, rider);
+    if (state === 'intro') {
+      for (const cue of intro.step(dt)) introCue(cue);
+      if (state === 'intro') {
+        stego.pose(intro.head);
+        setFog(intro.fog);
+        intro.plan.cam(intro.t, camera.position, look);
+        camera.lookAt(look);
+      }
+    }
+    if (state === 'swoop') {
+      cam.update(dt, rider);
+      if (!cam.swooping && !leaving) {
+        state = 'ready';
+        ui('ride');
+        bannerOut();
+        showHint();
+      }
+    }
+    stego.update(t, rider.s, rider.boostK);
     speedLines.update(dt, 0);
     sparkles.update(dt);
+    confetti.update(dt);
     rig.update();
     return;
   }
+  stego.update(t, rider.s, rider.boostK);
 
   // taps drive only once the ride is under way: a finger still down from
   // the pick screen, or held through the swoop, doesn't set off on its own
@@ -412,7 +518,9 @@ window.__game = {
   get maxLane() { return ride.maxLane; },
   get vehicle() { return ride.name; },
   get state() { return state; },
-  choose, toPick,
+  get intro() { return intro; },
+  get t() { return t; },
+  choose, toPick, rideAgain, startOver,
   // run the game forward without waiting for real time (for test stills)
   advance(sec, { render = true } = {}) {
     for (let i = 0; i < Math.round(sec * 60); i++) tick(1 / 60);
@@ -432,7 +540,7 @@ if (!params.has('freeze')) renderer.setAnimationLoop(() => {
     frames++; fpsTime += dt;
     if (fpsTime > 0.5) { fps = Math.round(frames / fpsTime); frames = 0; fpsTime = 0; }
     debugEl.textContent =
-      `fps ${fps}   ${state}   ${ride.name}\nspeed ${rider.speed.toFixed(1)} (cruise ${CFG.cruise})\n` +
+      `fps ${fps}   ${state}${intro ? ' ' + intro.t.toFixed(1) + 's' : ''}   ${ride.name}\nspeed ${rider.speed.toFixed(1)} (cruise ${CFG.cruise})\n` +
       `at ${rider.s.toFixed(0)} / ${track.marks.finish.toFixed(0)}\n` +
       `lane ${rider.lane.toFixed(2)} of ±${ride.maxLane.toFixed(2)}\n` +
       `boost ${rider.boostK.toFixed(2)}  pips ${brain.meter}`;

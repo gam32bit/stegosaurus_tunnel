@@ -25,5 +25,8 @@ The approved plan lives at
   the phone.
 - `npm run smoke` — headless logic tests (track bounds, boost, checkpoints).
 - `npm run build` — production build into `dist/`.
+- `npm run sounds` — voice memos in `recordings/<cheer|boost|roar|finish>/` →
+  leveled mp3s + `clips.json` in `public/sounds/` (family voices: show Joseph
+  the file list before staging any of them).
 - npm's default cache is read-only in the sandbox: use
   `npm install --cache "$TMPDIR/npm-cache"`.

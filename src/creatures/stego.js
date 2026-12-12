@@ -16,14 +16,18 @@ import { SKULL_K } from '../track.js';
 // Plates are warm colors (yellow/orange/red/pink) and the body cool
 // (blue/teal/sky/purple), so the outline reads from far off.
 //
-// Phase 1–2: the head is in its "mouth open, head down" pose and the body only
-// breathes; the intro (roar, jaw opening, head lowering) arrives in Phase 3,
-// which is why the jaw is its own rig node.
+// The head hangs on a hinge at the back of the skull, at floor level, and
+// the upper jaw on its own hinge, so the intro (intro.js) can pose them: while
+// he waits, the head is up and the mouth shut; it roars, then opens wide and
+// lowers its head until the lower jaw lies flat on the floor for him to drive
+// over. That last pose — lift 0, mouth 1 — is the ride pose, exactly as the
+// head was built before it could move.
 
 const D = THREE.MathUtils.degToRad;
 const SQRT3_2 = Math.sqrt(3) / 2;
 const HEAD_K = SKULL_K;     // the skull is a size up from the neck
 const MOUTH_OPEN = D(4);   // upper jaw tilt: ~4° is open wide, −26° is shut
+const MOUTH_SHUT = D(-26);
 
 // The tunnel's cross-section — the rider uses this to keep the car inside.
 export function stegoShape(cfg) {
@@ -90,11 +94,20 @@ export function buildStego(scene, track, cfg) {
   const Hs = H * HEAD_K, bs = b * HEAD_K, ringLen = T * HEAD_K;
   const skullLen = 2 * ringLen;
   const head = node(m.mouth);
+  // the neck hinge: the whole head swings up about the back of the skull,
+  // where its floor meets the neck's. `skull` undoes the hinge's offset, so
+  // with the hinge at rest every piece sits where it always has.
+  const hinge = new THREE.Object3D();
+  hinge.position.set(0, 0, skullLen);
+  head.add(hinge);
+  const skull = new THREE.Object3D();
+  skull.position.set(0, 0, -skullLen);
+  hinge.add(skull);
   let prev = { l: 0, r: 0, f: 0, p: 0 };
   for (let r = 0; r < 2; r++) {
     const ring = new THREE.Object3D();
     ring.position.z = (r + 0.5) * ringLen;
-    head.add(ring);
+    skull.add(ring);
     const cl = pick([prev.l]), cr = pick([prev.r, cl]), cf = pick([prev.f, cl, cr]);
     aframe(ring, HEAD_K, cl, cr, { len: ringLen, floor: cf, s: m.mouth + ring.position.z });
     prev = { ...prev, l: cl, r: cr, f: cf };
@@ -161,7 +174,7 @@ export function buildStego(scene, track, cfg) {
   const jaw = new THREE.Object3D();
   jaw.position.set(0, JAW_Y, 0);
   jaw.rotation.x = MOUTH_OPEN;
-  head.add(jaw);
+  skull.add(jaw);
   const cj = pick();
   const sRoll = Math.PI / 2 - sLean;
   sq.add(jaw, place({ x: bs / 2, y: hS / 2, z: -SNOUT / 2, yaw: Math.PI / 2, roll: sRoll, size: sSlant, sx: SNOUT / sSlant }), cj, m.mouth);
@@ -176,7 +189,7 @@ export function buildStego(scene, track, cfg) {
   // lower jaw: a floor out in front of the mouth with low sides, teeth on
   // top of the sides, and a pink tongue down the middle
   const lower = new THREE.Object3D();
-  head.add(lower);
+  skull.add(lower);
   sq.add(lower, place({ y: 0.02, z: -SNOUT / 2, pitch: -Math.PI / 2, size: SNOUT, sx: (2 * bs * 0.97) / SNOUT }), pick([cn]), m.mouth);
   sq.add(lower, place({ y: 0.06, z: -SNOUT * 0.45, pitch: -Math.PI / 2, size: 2.1, sy: 1.5 }), TILE.pink, m.mouth);
   const cs = pick();
@@ -239,9 +252,11 @@ export function buildStego(scene, track, cfg) {
   }
 
   // ---- the tail's spikes: two pairs at the very tip, splayed up and out ----
+  const spikes = [];
   for (const [ds, len] of [[5, 12], [13, 10]]) {
     const st = m.bodyEnd - ds;
     const nd = node(st);
+    spikes.push({ nd, s: st, tips: [1, -1].map((side) => new THREE.Vector3(side * (0.5 + Math.sin(D(48)) * len), H - 0.6 + Math.cos(D(48)) * len, 0)) });
     for (const side of [1, -1]) {
       const roll = -side * D(48), base = len * 0.3, sy = len / (base * SQRT3_2);
       // two crossed triangles make a spike that reads from every side
@@ -258,6 +273,42 @@ export function buildStego(scene, track, cfg) {
   const pulses = [];
   let glowing = false;
   const sets = [sq, tri];
+  // the roar's rainbow wave: a band of light running along the body from
+  // `from` at `speed` m/s (negative runs back toward the head)
+  let wave = null;
+  const waveAt = (t) => wave.from + wave.speed * (t - wave.t0);
+  // the happy tail wag at the finish: the last stretch of tail (and its
+  // spikes) swishes side to side, most at the tip
+  const fin = cfg.finish;
+  const wagFrom = m.bodyEnd - fin.wagLength;
+  const wagNodes = [...segs.filter((g) => g.s > wagFrom), ...spikes].map((g) => ({
+    nd: g.nd, s: g.s, pos: g.nd.position.clone(), yaw: g.nd.rotation.y, left: new THREE.Vector3(Math.cos(g.nd.rotation.y), 0, -Math.sin(g.nd.rotation.y)),
+  }));
+  let wagT0 = null;
+
+  // how the head is held: lift = how far it's raised (degrees, 0 = down on
+  // the floor); mouth 0 = shut, 1 = wide open; shake = a turn of the head side
+  // to side (radians). lift 0 + mouth 1 is the ride pose.
+  function pose({ lift = 0, mouth = 1, shake = 0 } = {}) {
+    hinge.rotation.set(D(lift), shake, 0);
+    jaw.rotation.x = MOUTH_SHUT + (MOUTH_OPEN - MOUTH_SHUT) * mouth;
+  }
+
+  function wagUpdate(t) {
+    if (wagT0 === null) return;
+    const age = t - wagT0;
+    const done = age >= fin.wagTime;
+    const env = done ? 0 : Math.min(1, age / 0.3) * Math.min(1, (fin.wagTime - age) / 1.2);
+    const w = 2 * Math.PI * fin.wagRate, kk = 0.05; // the swish lags a little toward the tip
+    for (const n of wagNodes) {
+      const u = Math.max(0, (n.s - wagFrom) / fin.wagLength), ph = w * age - kk * (n.s - wagFrom);
+      const x = fin.wag * env * u * u * Math.sin(ph);
+      const slope = fin.wag * env * ((2 * u) / fin.wagLength * Math.sin(ph) - u * u * kk * Math.cos(ph));
+      n.nd.position.copy(n.pos).addScaledVector(n.left, x);
+      n.nd.rotation.y = n.yaw + Math.atan(slope);
+    }
+    if (done) wagT0 = null;
+  }
 
   function update(t, riderS, boostK) {
     const br = cfg.stego.breathe;
@@ -265,12 +316,18 @@ export function buildStego(scene, track, cfg) {
       const k = 1 + br * (0.5 + 0.5 * Math.sin(t * 1.6 - g.i * 0.11)); // only ever swells — never narrower
       g.nd.scale.set(k, k, 1);
     }
+    wagUpdate(t);
     root.updateMatrixWorld(true);
     sq.syncMatrices();
     tri.syncMatrices();
 
     while (pulses.length && t - pulses[0].t0 > 2.5) pulses.shift();
-    if (!pulses.length && boostK <= 0 && !glowing) return;
+    let ws = null;
+    if (wave) {
+      ws = waveAt(t);
+      if (ws > m.bodyEnd + 80 || ws < m.mouth - 80) { wave = null; ws = null; }
+    }
+    if (!pulses.length && boostK <= 0 && !glowing && ws === null) return;
     let any = false;
     for (const set of sets) {
       for (const tile of set.tiles) {
@@ -284,6 +341,12 @@ export function buildStego(scene, track, cfg) {
           const gp = p.k * Math.exp(-(((tile.s - p.s) / 9) ** 2)) * Math.exp(-(t - p.t0) * 2.2);
           if (gp > g) { g = gp; hue = fract(tile.s * 0.03 + t * 0.6); }
         }
+        if (ws !== null) {
+          // a bright front with a rainbow trail fading out behind it
+          const d = (tile.s - ws) * Math.sign(wave.speed); // + = still ahead of the front
+          const gw = d > 0 ? Math.exp(-((d / 7) ** 2)) : Math.exp(d / 34);
+          if (gw > g) { g = gw; hue = fract(tile.s * 0.011 - t * 0.7); }
+        }
         if (g > 0.01) {
           tile.glow = g;
           (tile.tint ??= new THREE.Color()).setHSL(hue, 1, 0.62);
@@ -296,8 +359,25 @@ export function buildStego(scene, track, cfg) {
     glowing = any;
   }
 
+  // world positions of the spike tips (for the finish's confetti poppers)
+  const spikeTips = () => spikes.flatMap((sp) => sp.tips.map((tp) => sp.nd.localToWorld(tp.clone())));
+
   return {
-    root, shape, segs, head, jaw, eyes, plan, sq, tri, update,
+    root, shape, segs, head, hinge, jaw, eyes, plan, sq, tri, update, pose, spikeTips,
     flash(s, t, k = 1) { pulses.push({ s, t0: t, k }); },
+    // a rainbow running along the whole body (the roar's, or the finish's)
+    wave(t, from = m.mouth, speed = cfg.intro.waveSpeed) { wave = { t0: t, from, speed }; },
+    get waving() { return wave !== null; },
+    wag(t) { wagT0 = t; },
+    // straight back to standing still: no wave, no wag, every glow off
+    calm() {
+      wave = null;
+      pulses.length = 0;
+      if (wagT0 !== null) { wagT0 = -1e9; wagUpdate(0); }
+      for (const set of sets) for (const tile of set.tiles) tile.glow = 0;
+      sq.syncColors();
+      tri.syncColors();
+      glowing = false;
+    },
   };
 }

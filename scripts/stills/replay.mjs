@@ -1,6 +1,7 @@
 // Rides in a row through the real page's buttons: checks ride again, pick
 // again (to the train) and restart reset everything, and takes the finish and
-// first-wall stills.
+// first-wall stills. Ride again and picking play the creature's intro; the
+// toddler-style tapping in drive() skips it, which checks the skip as well.
 //
 // Run with the game served on port 5199, server and script in ONE shell
 // command (in Claude's sandbox each command gets its own network):
@@ -75,8 +76,8 @@ console.log('ride 1 at first wall:', JSON.stringify(await drive(`g.rider.s >= ${
 await page.screenshot({ path: `${out}/04-wall-ahead.png` });
 console.log('ride 1:', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8", 0.5)));
 console.log('  events', JSON.stringify(await counts()));
-await page.waitForTimeout(2500); // real time: lets the ride-again button's timer and the pip drain play out
-await page.evaluate(() => window.__game.render());
+await page.evaluate(() => window.__game.advance(2.5)); // the buttons pop in on the game's own clock
+await page.waitForTimeout(800); // real time: the pip drain is a page animation
 await page.screenshot({ path: `${out}/09-finish.png` });
 console.log('  #again shown:', await page.evaluate(() => document.getElementById('again').classList.contains('show')),
   '#pickagain shown:', await page.evaluate(() => document.getElementById('pickagain').classList.contains('show')));
@@ -84,6 +85,7 @@ console.log('  pip colors after finish:', JSON.stringify(await pipState()));
 
 await page.click('#again');
 await page.waitForTimeout(700);
+// ride again plays the intro; drive() below taps through it (a tap skips it)
 console.log('after #again: state', await page.evaluate(() => window.__game.state), 'pips', JSON.stringify(await pipState()),
   'again hidden', await page.evaluate(() => !document.getElementById('again').classList.contains('show')));
 console.log('ride 2 at first wall:', JSON.stringify(await drive(`g.rider.s >= ${P.wall[0] - 10}`)));
@@ -92,6 +94,7 @@ console.log('ride 2:', JSON.stringify(await drive("g.state === 'finish' && g.rid
 console.log('  events', JSON.stringify(await counts()));
 
 // pick again → the train
+await page.evaluate(() => window.__game.advance(2)); // the end buttons pop in on the game's clock
 await page.click('#pickagain');
 await page.waitForTimeout(300);
 await page.evaluate(() => window.__game.advance(0.6)); // ?freeze: nothing redraws until the game is stepped
@@ -114,6 +117,7 @@ console.log('ride 3 (train) a few taps in:', JSON.stringify(await drive('g.rider
 console.log('ride 3 (train):', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8")));
 console.log('  events', JSON.stringify(await counts()));
 
+await page.evaluate(() => window.__game.advance(2)); // the end buttons pop in on the game's clock
 await page.click('#again');
 console.log('ride 4 (train) mid:', JSON.stringify(await drive(`g.rider.s >= ${P.mid}`)));
 await page.click('#restart');
@@ -122,7 +126,7 @@ console.log('after #restart mid-ride: state', await page.evaluate(() => window._
   'boostK', await page.evaluate(() => window.__game.rider.boostK), 'pips', JSON.stringify(await pipState()));
 console.log('ride 5 (train):', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8")), 'vehicle', await page.evaluate(() => window.__game.vehicle));
 console.log('  events', JSON.stringify(await counts()));
-await page.waitForTimeout(2500);
+await page.evaluate(() => window.__game.advance(2.5));
 // pick again, and this time the car: the train must drop, and everything reset
 await page.click('#pickagain');
 await page.waitForTimeout(300);

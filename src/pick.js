@@ -11,9 +11,10 @@ import { kit } from './tiles.js';
 // shows off: the car revs and flashes its siren, the train chugs, toots and
 // puffs. Tapping the other one during the show-off changes his mind. Then the
 // tiles under the one he didn't pick slide open like a trap door and it drops
-// through the floor, while the chosen one rides its ring to the start line and
-// the camera swoops down behind it. The ring stays under it at the start and
-// fades away once he drives off (see trail()).
+// through the floor, while the chosen one rides its ring to the start line —
+// the camera holds still for this, then the creature's intro plays (intro.js)
+// and the camera swoops down behind it. The ring stays under it at the start
+// and fades away once he drives off (see trail()).
 //
 // The car is on the LEFT of the screen, the train on the RIGHT.
 const SPOT_S = 0.5;   // how far along the track the two spots are
@@ -206,7 +207,7 @@ export class PickScreen {
         v.update(dt, 0, 0, 0);
         continue;
       }
-      const k = Math.min(1, this.leaveT / this.cfg.pick.swoop);
+      const k = Math.min(1, this.leaveT / this.cfg.pick.leave);
       if (picked) {
         // ride the ring to the start line, turning the short way round to
         // face the mouth; the ring and turntable come along underneath
@@ -228,7 +229,7 @@ export class PickScreen {
         const open = ease(0.04, 0.2) * (1 - ease(0.62, 0.8));
         for (const f of sp.flaps) f.position.x = f.userData.side * HATCH * 1.02 * open;
         sp.hole.visible = open > 0.001;
-        const fallT = Math.max(0, (k - 0.15) * this.cfg.pick.swoop); // seconds since it started to fall
+        const fallT = Math.max(0, (k - 0.15) * this.cfg.pick.leave); // seconds since it started to fall
         if (fallT > 0 && !sp.dropped) { sp.dropped = true; if (this.onDrop) this.onDrop(); }
         v.group.position.copy(sp.from.pos);
         v.group.position.y = -0.5 * 16 * fallT * fallT;
@@ -240,7 +241,7 @@ export class PickScreen {
     }
     if (this.leaving) {
       this.leaveT += dt;
-      if (this.leaveT >= this.cfg.pick.swoop) {
+      if (this.leaveT >= this.cfg.pick.leave) {
         // the other one's spot is gone; the chosen one's ring stays at the
         // start line under it until he drives off (trail())
         for (const [name, sp] of Object.entries(this.spots)) { if (name !== this.chosen) sp.stage.visible = false; sp.from = null; }

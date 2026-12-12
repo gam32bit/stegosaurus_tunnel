@@ -11,6 +11,7 @@ import { CAR_PROFILE, CAR_HALF_LEN } from '../src/vehicles/car.js';
 import { TRAIN_PROFILE, TRAIN_HALF_LEN } from '../src/vehicles/train.js';
 import { planCourse, CourseBrain } from '../src/checkpoints.js';
 import { bendLean } from '../src/camera.js';
+import { planIntro, IntroClock, headAt, introTimes, restPose, RIDE_POSE } from '../src/intro.js';
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -264,6 +265,95 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
   const seen = [];
   for (let s = 0; s < m.end; s += 0.5) for (const ev of brain.update(s)) seen.push(ev.type[0] + (ev.meter ?? ''));
   check('the rules pay out in order', seen.join(' ') === 'g1 w2 g3 r b w1 g2 w3 r b', seen.join(' '));
+}
+
+// ---- the intro ---------------------------------------------------------------
+// The creature waits head-up, roars, then lowers its head onto the floor for
+// the ride. It must end EXACTLY in the pose the ride was built around, a skip
+// at any moment must land there too, and the taps that picked his vehicle
+// must not skip it. The camera must stay above the floor and clear of the
+// creature the whole way.
+{
+  const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
+  const samePose = (p, q, eps = 1e-9) => near(p.lift, q.lift, eps) && near(p.mouth, q.mouth, eps) && near(p.shake, q.shake, eps);
+  // the pick screen's camera (pick.js pose(): 4.8–14 m back, depending on the screen's shape)
+  const froms = [4.8, 14].map((d) => ({ pos: track.toWorld(0.5 - d, 0, 1.45), look: track.toWorld(1.2, 0, 2.1) }));
+  for (const [hold, label] of [[CFG.pick.leave, 'after picking'], [CFG.intro.holdAgain, 'on ride again']]) {
+    const T = introTimes(CFG, hold);
+    check(`intro ${label}: starts in the waiting pose (head up ${CFG.intro.headUp}°, mouth shut)`, samePose(headAt(0, T), restPose(CFG)) && samePose(headAt(T.roar0 - 1e-6, T), restPose(CFG)));
+    check(`intro ${label}: ends exactly in the ride pose`, samePose(headAt(T.end, T), RIDE_POSE) && samePose(headAt(T.end + 5, T), RIDE_POSE)
+      && samePose(headAt(T.end - 1e-6, T), RIDE_POSE, 1e-4), JSON.stringify(headAt(T.end - 1e-6, T)));
+    // no snaps: the head and jaw move smoothly the whole way, never below the floor
+    let worstLift = 0, worstMouth = 0, lowest = Infinity;
+    let prev = headAt(0, T);
+    for (let t = DT; t <= T.end + 0.5; t += DT) {
+      const h = headAt(t, T);
+      worstLift = Math.max(worstLift, Math.abs(h.lift - prev.lift));
+      worstMouth = Math.max(worstMouth, Math.abs(h.mouth - prev.mouth));
+      lowest = Math.min(lowest, h.lift);
+      prev = h;
+    }
+    // (the roar snaps the jaw open fast — ~4° a frame — on purpose)
+    check(`intro ${label}: the head moves smoothly and never dips below the floor`, worstLift < 1.5 && worstMouth < 0.15 && lowest >= 0,
+      `biggest step ${worstLift.toFixed(2)}° and ${worstMouth.toFixed(3)} of the jaw per frame; lowest ${lowest.toFixed(2)}°`);
+
+    for (const from of froms) {
+      const plan = planIntro(track, CFG, from, hold);
+      // unskipped: every cue once, in order, "done" last
+      const clk = new IntroClock(plan);
+      const cues = [];
+      let n = 0;
+      while (!clk.done && n++ < 60 * 30) cues.push(...clk.step(DT));
+      const want = ['fly', 'roar', 'wave', 'open', 'thud', 'done'];
+      check(`intro ${label} (camera ${from.pos.z.toFixed(0)} m): every cue once, in order`, cues.join() === want.join(), cues.join());
+      check(`…and it lasts about ${T.end.toFixed(1)} s`, near(clk.t, T.end, DT + 1e-9), `${clk.t.toFixed(2)} s`);
+
+      // taps: ignored until skipFrom, then one tap jumps to the end and nothing else plays
+      let earlyOk = true, skipOk = true;
+      for (let at = 0; at < T.end - 2 * DT; at += 0.1) {
+        const c = new IntroClock(plan);
+        const before = [];
+        while (c.t < at) before.push(...c.step(DT));
+        const skipped = c.tap();
+        if (c.t < T.skipFrom - 1e-9) { if (skipped) earlyOk = false; continue; }
+        const after = [];
+        while (!c.done) after.push(...c.step(DT));
+        if (!skipped || after.join() !== 'skip,done' || !samePose(c.head, RIDE_POSE) || c.fog !== 0) skipOk = false;
+      }
+      if (from === froms[0]) {
+        check(`intro ${label}: taps before ${T.skipFrom.toFixed(1)} s are ignored (the taps that picked)`, earlyOk);
+        check(`intro ${label}: a tap at any later moment skips straight to the ride pose`, skipOk);
+      }
+
+      // the camera: holds still through the trap door, never under the floor,
+      // never jumps, and stays clear of the creature
+      const P = new THREE.Vector3(), L = new THREE.Vector3(), Q = new THREE.Vector3(), c = new THREE.Vector3();
+      const plan2 = stegoPlan(track, CFG);
+      let held = 0, lowY = Infinity, jump = 0, clear = Infinity, where = '';
+      plan.cam(0, Q, L);
+      for (let t = 0; t <= T.end; t += DT) {
+        plan.cam(t, P, L);
+        if (t <= T.hold) held = Math.max(held, P.distanceTo(from.pos));
+        lowY = Math.min(lowY, P.y);
+        jump = Math.max(jump, P.distanceTo(Q));
+        Q.copy(P);
+        // clearance: from the tunnel's spine and its plates (straight up from the
+        // ridge), and from the head (the skull, raised as high as it rears)
+        for (let s = m.mouth - 6; s <= m.bodyEnd; s += 1.5) {
+          const head = s < m.mouth + 12;
+          const top = head ? 13 : shape.H + plan2.plate(s);
+          track.toWorld(s, 0, 0, c);
+          const dy = P.y - c.y, flat = Math.hypot(P.x - c.x, P.z - c.z);
+          const d = dy > top ? Math.hypot(flat, dy - top) : dy < 0 ? Math.hypot(flat, dy) : flat;
+          if (d < clear) { clear = d; where = `s=${s.toFixed(0)} at ${t.toFixed(2)} s`; }
+        }
+      }
+      check(`intro camera ${label} (from ${from.pos.z.toFixed(0)} m): holds still through the trap door`, held < 1e-6, `moved ${held.toFixed(3)} m`);
+      check(`…never under the floor, never jumps, stays clear of the creature`, lowY > 1 && jump < 2.5 && clear > 6,
+        `lowest ${lowY.toFixed(1)} m, biggest step ${jump.toFixed(2)} m/frame, closest ${clear.toFixed(1)} m (${where})`);
+      check(`…and the fog is back to the ride's by the end`, plan.fog(0) === 0 && plan.fog(T.end) === 0 && plan.fog((T.roar0 + T.lower0) / 2) === 1);
+    }
+  }
 }
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');

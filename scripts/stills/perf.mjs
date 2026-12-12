@@ -18,7 +18,11 @@ console.log(await info('pick screen'));
 console.log('tiles in the creature:', await page.evaluate(() => { const g = window.__game; return g.stego.sq.tiles.length + g.stego.tri.tiles.length; }));
 const cpu = (label) => page.evaluate((label) => { const g = window.__game; const t0 = performance.now(); g.advance(2, { render: false }); return `${label}: game logic ${((performance.now() - t0) / 120).toFixed(2)} ms per frame`; }, label);
 for (const v of ['train', 'car']) {
-  await page.evaluate((v) => { const g = window.__game; g.choose(v); g.advance(3.2); let k = 0; while (g.rider.s < 60) { if (k++ % 9 === 0) g.tap(); g.advance(1 / 60, { render: false }); } }, v);
+  // the intro's wide view, with the whole creature and its plates on screen,
+  // and the swoop's end; then taps skip on through it into the ride
+  await page.evaluate((v) => { const g = window.__game; g.choose(v); g.advance(1.32); while (g.intro.t < g.intro.plan.T.roar0 + 0.6) g.advance(1 / 60, { render: false }); }, v);
+  console.log(await info(`${v} intro, roaring (whole creature in view)`));
+  await page.evaluate(() => { const g = window.__game; let k = 0; while (g.rider.s < 60) { if (k++ % 9 === 0) g.tap(); g.advance(1 / 60, { render: false }); } });
   console.log(await info(`${v} ride at s=60`));
   await page.evaluate(() => { const g = window.__game; let k = 0; const pad = g.brain.items.find((i) => i.kind === 'pad').s; while (g.rider.s < pad + 10) { if (k++ % 9 === 0) g.tap(); g.advance(1 / 60, { render: false }); } });
   console.log(await info(`${v} ride in a boost`));
