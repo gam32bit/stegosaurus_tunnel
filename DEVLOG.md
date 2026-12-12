@@ -3,20 +3,26 @@
 ## Now
 _Updated 2026-12-12_
 
-- **Works:** the whole stegosaurus ride in a phone browser, in the blue car.
-  Tap to go, tap a side to steer. Glowing gates and smash walls alternate,
-  and a rainbow pad appears after three for a boost. The car goes out the tail
-  to tile confetti and a ride-again button. Replaying resets cleanly.
-- **Half-done:** not yet played on a real phone, so smoothness, the
-  synthesized stand-in sounds and the touch feel are all unchecked.
-  The creature is small on screen at the finish, and the head doesn't
-  move yet (both come in phase 3).
-- **Open decision:** a ride takes 25–40 s, not the planned 60–90 s.
-  The suggestion is to keep it until we've watched Dylan play.
-- **Next:** (1) Joseph plays it on the phone with Dylan (`npm run dev`, then
-  `?debug` for the frame rate) and decides on ride length. (2) Phase 2,
-  ~Dec 17: the train, the pick-a-vehicle screen and the studio page.
-  (3) Voice recordings into `recordings/` whenever they're ready.
+- **Works:** the whole stegosaurus ride in the blue car. Joseph played it on
+  his phone on 12 Dec: "looking great honestly". Tap to go, tap a side to
+  steer. Gates and smash walls alternate, and a rainbow pad appears after
+  three for a boost. The car goes out the tail to tile confetti and a
+  ride-again button.
+- **Decided:** ride length stays as is (25–40 s). He tried it and it's fine.
+- **Not yet checked:** he didn't report a frame-rate number, and nobody has
+  said whether the stand-in sounds are OK. The creature is small on screen at
+  the finish, and the head doesn't move yet (both come in phase 3).
+- **New request:** more variety, "Mario Kart vibes": going up and down, and
+  spirals where you spin for a while. Two things are still open:
+  - What "spiral" means. Either a helix (circling round while climbing or
+    dropping, like a parking-garage ramp) or a corkscrew (the tunnel twists,
+    so the car rolls round the walls and the world spins). Both are possible.
+  - Where it goes in the schedule. Phase 1 finished 3 days early. It should
+    land before the phase 3 intro, because the intro's camera circles the body
+    and must follow the new shape.
+- **Next:** phase 2 (~Dec 17): the train, the pick-a-vehicle screen and the
+  studio page. Then the hills and spirals. Voice recordings into
+  `recordings/` whenever they're ready.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
@@ -40,3 +46,13 @@ testing uses chrome-headless-shell; full Chromium won't start in the sandbox.
 `?freeze` stops the game's own clock so a script can step it, and the scripts
 are in `scripts/stills/`. Review stills stay out of git, as in vroom. The page
 itself is a private artifact with a local copy in `reviews/`.
+
+Notes for hills and spirals. The track is flat today: `Track` integrates
+heading only, so y = 0 everywhere, and `frame()` is yaw only. Rider lanes,
+the camera, the gates, walls and pads, and every creature tile are placed
+through `toWorld()`/`frame()`. So a full 3D frame (pitch, plus roll for a
+corkscrew) should carry everything with it. The pieces that won't follow
+automatically:
+- the smoke test's 39 m minimum bend radius (a helix needs tighter);
+- the legs, which must reach the flat floor when the body rises;
+- the finish and overview cameras, which assume a level track.
