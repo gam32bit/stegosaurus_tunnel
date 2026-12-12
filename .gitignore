@@ -1,0 +1,37 @@
+node_modules/
+dist/
+
+# Family photos/videos of Dylan and the toys — reference only, never committed
+references/
+# Raw voice memos as recorded; the leveled mp3s the game plays live in public/sounds/
+recordings/
+
+# Large/personal media anywhere else in the tree stays local too
+*.mp4
+*.mov
+*.MOV
+*.MP4
+*.heic
+*.HEIC
+*.jpg
+*.JPG
+*.jpeg
+*.xmp
+*.m4a
+*.wav
+
+# Secrets and editor/OS droppings
+.env
+.env.*
+*.pem
+credentials*.json
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+.venv/
+venv/
+.claude/settings.local.json
