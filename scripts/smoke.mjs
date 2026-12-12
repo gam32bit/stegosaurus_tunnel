@@ -7,6 +7,7 @@ import { stegoTrack } from '../src/track.js';
 import { stegoShape } from '../src/creatures/stego.js';
 import { Rider, laneLimit } from '../src/rider.js';
 import { CAR_PROFILE, CAR_HALF_LEN } from '../src/vehicles/car.js';
+import { TRAIN_PROFILE, TRAIN_HALF_LEN } from '../src/vehicles/train.js';
 import { planCourse, CourseBrain } from '../src/checkpoints.js';
 
 let failures = 0;
@@ -25,7 +26,13 @@ const DT = 1 / 60;
 const track = stegoTrack(CFG);
 const shape = stegoShape(CFG);
 const m = track.marks;
-const maxLane = laneLimit(shape.halfWidthAt, CAR_PROFILE, CFG.maxLaneOffset);
+// each vehicle: its outline, its nose, and how high the camera rides behind it
+const VEHICLES = [
+  { name: 'car', profile: CAR_PROFILE, halfLen: CAR_HALF_LEN, camH: CFG.cam.height },
+  { name: 'train', profile: TRAIN_PROFILE, halfLen: TRAIN_HALF_LEN, camH: CFG.train.camHeight },
+];
+for (const v of VEHICLES) v.maxLane = laneLimit(shape.halfWidthAt, v.profile, CFG.maxLaneOffset);
+const maxLane = VEHICLES[0].maxLane; // the boost checks below use the car
 
 // ---- the track -------------------------------------------------------------
 check('marks in order', m.start < m.mouth && m.mouth < m.bodyEnd && m.bodyEnd < m.finish && m.finish < m.end,
@@ -44,17 +51,21 @@ check('marks in order', m.start < m.mouth && m.mouth < m.bodyEnd && m.bodyEnd < 
 }
 
 // ---- staying inside the tunnel ---------------------------------------------
-check('weave room is visible but fits', maxLane > 0.6 && maxLane <= CFG.maxLaneOffset, `±${maxLane.toFixed(2)} m`);
-for (const [h, hw] of CAR_PROFILE)
-  check(`car fits at height ${h}`, maxLane + hw <= shape.halfWidthAt(h) - 0.1,
-    `${(maxLane + hw).toFixed(2)} vs wall at ${shape.halfWidthAt(h).toFixed(2)}`);
+for (const v of VEHICLES) {
+  check(`${v.name}: weave room is visible but fits`, v.maxLane > 0.6 && v.maxLane <= CFG.maxLaneOffset, `±${v.maxLane.toFixed(2)} m`);
+  for (const [h, hw] of v.profile)
+    check(`${v.name} fits at height ${h}`, v.maxLane + hw <= shape.halfWidthAt(h) - 0.1,
+      `${(v.maxLane + hw).toFixed(2)} vs wall at ${shape.halfWidthAt(h).toFixed(2)}`);
+  const top = Math.max(...v.profile.map(([h]) => h));
+  check(`${v.name}'s top clears the roof`, top < shape.H - 0.8, `${top} vs ridge at ${shape.H.toFixed(2)}`);
+}
 
-function toddler(seed, { holdChance = 0.3, maxT = 200, boostAt = [] } = {}) {
+function toddler(seed, { holdChance = 0.3, maxT = 200, v = VEHICLES[0] } = {}) {
   const r = rng(seed);
-  const rider = new Rider(track, CFG, maxLane);
+  const rider = new Rider(track, CFG, v.maxLane);
   const brain = new CourseBrain(planCourse(CFG));
   let t = 0, nextTap = 0, holdUntil = -1, steer = 0, worstLane = 0, worstCam = -Infinity, boosts = 0;
-  const camH = CFG.cam.height + 0.12;
+  const camH = v.camH + 0.12; // + the boost's lift
   while (!rider.finished && t < maxT) {
     t += DT;
     if (t >= nextTap) {
@@ -66,28 +77,29 @@ function toddler(seed, { holdChance = 0.3, maxT = 200, boostAt = [] } = {}) {
     rider.throttle = t < holdUntil;
     rider.steer = rider.throttle || t < nextTap - 0.6 ? steer : 0;
     rider.update(DT);
-    for (const ev of brain.update(rider.s + CAR_HALF_LEN)) if (ev.type === 'boost') { rider.startBoost(); boosts++; }
+    for (const ev of brain.update(rider.s + v.halfLen)) if (ev.type === 'boost') { rider.startBoost(); boosts++; }
     worstLane = Math.max(worstLane, Math.abs(rider.lane));
     worstCam = Math.max(worstCam, Math.abs(rider.lane * CFG.cam.follow) - shape.halfWidthAt(camH));
   }
   return { rider, t, worstLane, worstCam, boosts };
 }
 
-{
+for (const v of VEHICLES) {
   let worstLane = 0, worstCam = -Infinity, slowest = 0, fastest = Infinity, unfinished = 0, boostsOk = true;
+  const maxLane = v.maxLane;
   for (let seed = 1; seed <= 40; seed++) {
-    const run = toddler(seed, { holdChance: (seed % 5) / 5 });
+    const run = toddler(seed, { holdChance: (seed % 5) / 5, v });
     worstLane = Math.max(worstLane, run.worstLane);
     worstCam = Math.max(worstCam, run.worstCam);
     if (!run.rider.finished) unfinished++;
     else { slowest = Math.max(slowest, run.t); fastest = Math.min(fastest, run.t); }
     if (run.boosts !== 2) boostsOk = false;
   }
-  check('40 toddler rides never weave past the walls', worstLane <= maxLane + 1e-9, `widest ${worstLane.toFixed(3)} of ±${maxLane.toFixed(3)}`);
-  check('camera stays inside the tunnel', worstCam < -0.3, `closest ${(-worstCam).toFixed(2)} m from a wall`);
-  check('every ride reaches the tail', unfinished === 0, `${unfinished} unfinished`);
-  check('every ride earns both boosts', boostsOk);
-  console.log(`      ride time for a tapping toddler: ${fastest.toFixed(0)}–${slowest.toFixed(0)} s`);
+  check(`${v.name}: 40 toddler rides never weave past the walls`, worstLane <= maxLane + 1e-9, `widest ${worstLane.toFixed(3)} of ±${maxLane.toFixed(3)}`);
+  check(`${v.name}: camera stays inside the tunnel`, worstCam < -0.3, `closest ${(-worstCam).toFixed(2)} m from a wall`);
+  check(`${v.name}: every ride reaches the tail`, unfinished === 0, `${unfinished} unfinished`);
+  check(`${v.name}: every ride earns both boosts`, boostsOk);
+  console.log(`      ${v.name} ride time for a tapping toddler: ${fastest.toFixed(0)}–${slowest.toFixed(0)} s`);
 }
 
 // ---- the boost -----------------------------------------------------------
@@ -121,6 +133,22 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
   for (let i = 0; i < 120; i++) r.update(DT);
   check('the boost ends and settles back to cruise', Math.abs(r.speed - CFG.cruise) < 0.01 && t < 6,
     `lasted ${t.toFixed(1)} s, now ${r.speed.toFixed(2)}`);
+  // how far one tap carries (for the record — config.js tapBoost/coastDecel)
+  r.reset(0); r.pedal();
+  let tt = 0; while (r.speed > 0) { r.update(DT); tt += DT; }
+  console.log(`      one tap from a stop rolls ${r.s.toFixed(1)} m over ${tt.toFixed(1)} s`);
+  check('one tap carries him a good way (≥ 5 m)', r.s >= 5, `${r.s.toFixed(1)} m`);
+
+  // the fastest possible finish: boosting AND tapping every frame as he
+  // crosses the line. He must roll to a stop well before the end of the
+  // runway, where the car would otherwise stop dead.
+  r.reset(m.finish - 40); r.throttle = true; r.startBoost();
+  for (let i = 0; i < 60; i++) { r.update(DT); r.pedal(); }
+  const crossing = r.speed;
+  let n = 0;
+  while (r.speed > 0 && n++ < 60 * 20) { r.update(DT); r.pedal(); }
+  check('a tapped boost across the finish rolls to a stop before the runway ends', r.s < m.end - 3,
+    `crossed at ${crossing.toFixed(0)} m/s, stopped ${(r.s - m.finish).toFixed(0)} m past the line of ${(m.end - m.finish).toFixed(0)}`);
 }
 
 // ---- checkpoints -------------------------------------------------------------

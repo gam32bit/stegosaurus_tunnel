@@ -15,3 +15,14 @@ npm run dev      # then open the printed address (Network: … on a phone)
 npm run smoke    # logic tests
 npm run build    # static build into dist/
 ```
+
+The game opens on a pick screen: tap the left half for the car, the right half
+for the train. Extras while `npm run dev` is running:
+
+- `…/studio.html`: each vehicle on its own, to turn and compare with the real
+  toys (dev only, not in the build)
+- `?v=car` or `?v=train`: skip the pick screen
+- `?debug`: frame rate and speed in the corner
+
+All the feel numbers (speed, taps, boost, steering, camera, sounds) are in
+`src/config.js`, with a plain-language comment on each.

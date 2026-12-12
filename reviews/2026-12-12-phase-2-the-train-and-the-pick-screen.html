@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stego, phase 2: the train and the pick screen</title>
+<meta name="claude:search" content="A progress review for a toddler tunnel-racing game through a living stegosaurus made of see-through magnetic tiles. It shows phone-sized stills of the new pick-a-vehicle screen and a ride in a toy steam train, studio views of the train and the blue car, steps to check sound and smoothness on a phone, and one decision about adding spiral tunnels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0f17;--band:#151826;--ink:#eef0f8;--dim:#a9aec4;--yellow:#f7c531;--blue:#3b6ee0;--pink:#f27aaa;--teal:#1eb3a4;--orange:#f2871c;--purple:#9a5cd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(34px,6vw,52px)}
+h2{font-size:clamp(26px,4vw,36px)}
+h3{font-size:20px;margin-bottom:.3em}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--yellow)}
+code{font-size:.92em;background:#ffffff14;padding:.1em .35em;border-radius:5px;overflow-wrap:anywhere}
+section{padding:56px 20px}
+.in{max-width:1180px;margin:0 auto}
+.tiles{height:14px;background:linear-gradient(90deg,var(--yellow) 0 12.5%,var(--orange) 0 25%,#e5412c 0 37.5%,var(--pink) 0 50%,var(--purple) 0 62.5%,var(--blue) 0 75%,var(--teal) 0 87.5%,#6bc6ef 0)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.hero .sub{color:var(--dim);font-size:15px;margin-bottom:14px}
+.lead{font-size:19px}
+.ask{background:var(--yellow);color:#17140a;border-radius:14px;padding:18px 22px;margin-top:22px}
+.ask p{margin:0}
+.ask b{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px}
+.phone{justify-self:center;width:min(330px,100%);border:10px solid #23273a;border-radius:34px;overflow:hidden;background:#000;box-shadow:0 30px 80px #3b6ee055}
+.phone img{display:block;width:100%;height:auto}
+.blue{background:var(--blue);color:#fff}
+.blue code{background:#ffffff26}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+ol,ul{margin:0;padding-left:1.3em}
+li{margin:0 0 .55em}
+.blue li::marker{color:var(--yellow);font-weight:700}
+.note{font-size:15px;opacity:.9}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin-top:26px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:14px;border:2px solid #ffffff1a}
+figcaption{font-size:15px;line-height:1.4;margin-top:8px;color:var(--dim)}
+figcaption b{display:block;color:var(--ink);font-family:Fredoka,sans-serif;font-weight:500;font-size:17px}
+.band{background:var(--band)}
+.bars{margin:24px 0 8px;max-width:760px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:14px;align-items:center;margin-bottom:12px}
+.row span{font-size:15px}
+.bar{height:34px;border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-weight:700;font-size:15px;color:#111}
+.opts{display:grid;gap:14px;margin-top:22px}
+.opt{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) minmax(0,1fr);gap:18px;padding:16px 18px;border-radius:12px;background:#ffffff0d}
+.opt.rec{background:#f7c53124;outline:2px solid var(--yellow)}
+.opt h3{margin:0}
+.opt small{display:block;color:var(--dim);font-size:13px;margin-bottom:2px}
+.tag{display:inline-block;background:var(--yellow);color:#17140a;font-size:13px;font-weight:700;border-radius:20px;padding:1px 10px;margin-top:6px}
+.ok li::marker{content:"✓  ";color:var(--teal)}
+.no li::marker{content:"?  ";color:var(--pink);font-weight:700}
+footer{padding:28px 20px 48px;color:var(--dim);font-size:14px}
+@media(max-width:760px){
+  .hero .in,.two{grid-template-columns:minmax(0,1fr)}
+  .opt{grid-template-columns:minmax(0,1fr);gap:6px}
+  .row{grid-template-columns:minmax(0,1fr);gap:4px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  section{padding:40px 16px}
+}
+
+.check{background:#ffffff12;border-radius:14px;padding:18px 22px;margin-top:18px}
+.check ol{margin-top:6px}
+.say{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.say span{background:var(--yellow);color:#17140a;font-weight:700;border-radius:20px;padding:3px 12px;font-size:15px}
+.studio{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;margin-top:22px}
+.lists{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin-top:8px}
+@media(max-width:760px){.lists{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="tiles"></div>
+<section class="hero">
+  <div class="in">
+    <div>
+      <p class="sub">Stego · phase 2 review · 12 December 2026</p>
+      <h1>Pick the car or the train</h1>
+      <p class="lead">Phase 2 is done, five days ahead of the 17 December target. The game now opens on a pick screen: the blue car and the train turn slowly side by side in front of the stegosaurus. Tap one and it shows off. The car's siren goes wild; the train toots and puffs steam. Then the other one drives away and the camera swoops down behind his pick.</p>
+      <p>The train rides the whole tunnel. It puffs steam, throws a warm headlight onto the tiles, turns its wheels and rods, chuffs on every tap and toots on the rainbow pad. The car got a few touch-ups from your photos. A new studio page shows each vehicle on its own, so you can hold the real toy next to it.</p>
+      <div class="ask"><p><b>What I need from you:</b> a sound check on the phone (the one thing I couldn't test), a frame-rate reading, and one decision about the spirals.</p></div>
+    </div>
+    <div class="phone"><img src="images/2026-12-12-phase-2-p01-pick.jpg" alt="The pick screen: the blue car and the red train side by side on glowing rings, the yellow tile stegosaurus head behind them." width="460" height="960"></div>
+  </div>
+</section>
+
+<section class="blue">
+  <div class="in">
+    <h2>First: does the first tap make a sound?</h2>
+    <p>Phones only let a page play sound after a real tap, and Android Chrome may only count a tap once the finger lifts. I built for both cases, but my test browser plays sound with no tap at all, so it can't tell me whether it works. Only the phone can.</p>
+    <div class="check">
+      <ol>
+        <li>On the computer, paste into a terminal: <code>cd ~/projects/stego &amp;&amp; npm run dev</code></li>
+        <li>On the phone, on home Wi-Fi, open the <b>Network:</b> address it prints. If the game is already open, close that tab and open the address fresh.</li>
+        <li>Tap the train once. Do you hear a whistle?</li>
+        <li>If not, tap the train again. Do you hear it now?</li>
+      </ol>
+      <p style="margin:12px 0 0">Tell me which, because each points to a different fix:</p>
+      <div class="say"><span>first tap</span><span>second tap</span><span>never</span></div>
+    </div>
+    <p style="margin-top:18px" class="note">While you're there, listen to the stand-in sounds: the car's "wee-woo", the train's two-note whistle, and the steam "chuff" on every tap. I haven't heard any of them. Tell me if anything is harsh or too loud.</p>
+    <p class="note">I can't start the server for you: one started from inside my sandbox can't be reached from the phone.</p>
+  </div>
+</section>
+
+<section>
+  <div class="in two">
+    <div>
+      <h2>Then play it</h2>
+      <ol>
+        <li><b>Pick screen:</b> tap anywhere on the left half for the car, the right half for the train. No aiming needed. Tapping the other one while the first is showing off changes his mind.</li>
+        <li>About a second later the other vehicle drives off and the camera swoops in. Taps during the swoop do nothing, so a finger still down from the pick can't set off by itself.</li>
+        <li>Then it's the same ride as before: tap to go, tap a side to steer.</li>
+        <li><b>At the finish</b> two buttons pop up. The arrow rides again in the same vehicle; the picture of both goes back to the pick screen. The small arrow at the top right restarts at any time.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>And read the frame rate</h2>
+      <p>Add <code>?debug</code> to the end of the address. A box in the corner shows the frames per second.</p>
+      <ul>
+        <li>Read it on the <b>pick screen</b>. It's the busiest view, with both vehicles, their rings and the steam.</li>
+        <li>Read it <b>mid-ride</b>, once in the car and once in the train.</li>
+      </ul>
+      <p>Under about 50, tell me where.</p>
+      <p class="note">To skip the pick screen while testing: <code>?v=train</code> or <code>?v=car</code>.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>One pick, start to finish</h2>
+    <p>Stills from the game in a headless browser, at a phone's size and shape, with taps every 0.15 seconds like a toddler.</p>
+    <div class="grid"><figure><img src="images/2026-12-12-phase-2-p01-pick.jpg" alt="The blue car and the red train side by side on glowing blue and orange rings, the yellow tile stegosaurus head with big eyes behind them." width="460" height="960" loading="lazy"><figcaption><b>The pick screen</b>The car and the train turn slowly on glowing rings in front of the open mouth, taking turns to hop.</figcaption></figure><figure><img src="images/2026-12-12-phase-2-p03-train-picked.jpg" alt="The train turned sideways on a bright orange ring, puffing steam; the car on a dimmer blue ring." width="460" height="960" loading="lazy"><figcaption><b>The train shows off</b>Tapped: it toots, puffs steam, hops and spins faster. Its ring flares; the car's dims.</figcaption></figure><figure><img src="images/2026-12-12-phase-2-p05-swoop.jpg" alt="The car heading off to the left, the train turning toward the mouth." width="460" height="960" loading="lazy"><figcaption><b>The swoop</b>The car turns and drives off into the dark. The train rolls to the start line and the camera swoops down behind it.</figcaption></figure><figure><img src="images/2026-12-12-phase-2-p06-ready.jpg" alt="The back of the train facing the open mouth of the tile stegosaurus." width="460" height="960" loading="lazy"><figcaption><b>Ready to go</b>Behind the train at the mouth: the cab, cream roof, stack and white hook. Then "tap tap tap to go".</figcaption></figure><figure><img src="images/2026-12-12-phase-2-t02-gate-ahead.jpg" alt="The train from behind inside the colorful tile tunnel, a glowing gate ahead." width="460" height="960" loading="lazy"><figcaption><b>In the tunnel</b>The camera rides a little higher behind the train to see over its roof. Steam drifts up and away.</figcaption></figure><figure><img src="images/2026-12-12-phase-2-t03-wall-smash.jpg" alt="Tiles flying up as the train breaks through a wall." width="460" height="960" loading="lazy"><figcaption><b>Smash!</b>The train bursts a tile wall just as the car does. A chuff and a hop on every tap.</figcaption></figure><figure><img src="images/2026-12-12-phase-2-t05-boost.jpg" alt="The train far ahead in a rainbow-lit tunnel with stars trailing behind." width="460" height="960" loading="lazy"><figcaption><b>Boost</b>The rainbow pad gives the train the same boost, and it toots as it hits the pad.</figcaption></figure><figure><img src="images/2026-12-12-phase-2-t07-tail-exit.jpg" alt="The train on the dark floor with a tall white column of steam." width="460" height="960" loading="lazy"><figcaption><b>Out the tail</b>On the open floor the steam really shows, a tall plume behind the stack.</figcaption></figure><figure><img src="images/2026-12-12-phase-2-09-finish.jpg" alt="Two round buttons: a circular arrow, and a picture of the car and the train." width="460" height="960" loading="lazy"><figcaption><b>Two buttons at the finish</b>The arrow rides again with the same vehicle. The picture of both goes back to the pick screen.</figcaption></figure></div>
+  </div>
+</section>
+
+<section>
+  <div class="in">
+    <h2>Both vehicles next to your photos</h2>
+    <p>With <code>npm run dev</code> running, open the same Network address with <code>/studio.html</code> on the end, on the phone or the computer, and hold the real toy beside it. Buttons pick the car or the train and a view; "back" is what the chase camera sees. Drag to turn it; tap it to hear its show-off. The studio is a grown-up tool, so it isn't part of the finished game.</p>
+    <div class="studio"><figure><img src="images/2026-12-12-phase-2-studio-train-three.jpg" alt="Train, three-quarter view" width="480" height="381" loading="lazy"><figcaption><b>Train, three-quarter view</b></figcaption></figure><figure><img src="images/2026-12-12-phase-2-studio-train-side.jpg" alt="Train, side" width="480" height="381" loading="lazy"><figcaption><b>Train, side</b></figcaption></figure><figure><img src="images/2026-12-12-phase-2-studio-train-back.jpg" alt="Train, back" width="480" height="381" loading="lazy"><figcaption><b>Train, back</b>What the chase camera sees.</figcaption></figure><figure><img src="images/2026-12-12-phase-2-studio-car-three.jpg" alt="Car, three-quarter view" width="480" height="381" loading="lazy"><figcaption><b>Car, three-quarter view</b>The new fastback roof and the swoosh.</figcaption></figure><figure><img src="images/2026-12-12-phase-2-studio-car-side.jpg" alt="Car, side" width="480" height="381" loading="lazy"><figcaption><b>Car, side</b></figcaption></figure><figure><img src="images/2026-12-12-phase-2-studio-car-back.jpg" alt="Car, back" width="480" height="381" loading="lazy"><figcaption><b>Car, back</b>The rear window now slopes; taillights and bumper wrap the corners.</figcaption></figure></div>
+    <div class="lists">
+      <div>
+        <h3>The train, from your five photos</h3>
+        <ul>
+          <li>Red-orange body; cream roof overhanging all round.</li>
+          <li>Navy smokestack, narrow at the bottom with a fat round cap.</li>
+          <li>Teal ringed headlamp in a cream collar; cream ribbed cowcatcher.</li>
+          <li>Yellow wheels with spoked middles; orange rods that go round with them.</li>
+          <li>White "TRAIN" with its stripes toward the nose on both sides; dark cab windows with two white slashes.</li>
+          <li>From behind: the four-panel seams and the little white hook.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Car touch-ups</h3>
+        <ul>
+          <li><b>A fastback roof.</b> The old boxy cab read like a pickup from behind. Now the rear window slopes down to a stubby tail, like the toy.</li>
+          <li><b>The swoosh</b> runs along the door and sweeps up before the rear wheel. It was a thin straight line.</li>
+          <li><b>Pink taillights and the silver rear bumper</b> wrap round the back corners.</li>
+          <li><b>A five-point star</b> in the clear wheels.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in lists">
+    <div class="ok">
+      <h2>What I checked</h2>
+      <ul>
+        <li>The automatic tests pass for both vehicles. In 40 toddler-style rides each, neither leaves the tunnel and the camera stays inside. The train is taller and the tunnel narrows toward the top, so the train gets a little less room to weave: ±0.75 m, against the car's ±1.02 m.</li>
+        <li>Five rides in a row through the real buttons, on the finished build: car, car again, pick again to the train, train again, and a restart mid-boost. Every ride ends with confetti and both buttons, and the walls and pips start fresh.</li>
+        <li>With a simulated touchscreen: one tap picks, the swoop follows, and the next tap drives off.</li>
+        <li>Switching vehicles doesn't make the phone rebuild its drawing setup, the usual cause of a stutter. Both vehicles share one pair of lights.</li>
+        <li>The rides cost about the same as phase 1: 72–83 draw batches in either vehicle. The pick screen is about 120–135.</li>
+      </ul>
+    </div>
+    <div class="no">
+      <h2>What I couldn't</h2>
+      <ul>
+        <li>Whether the first tap makes a sound (above).</li>
+        <li>The frame rate on his phone, especially on the pick screen. My test browser draws in software.</li>
+        <li>How the siren, whistle and chuff sound.</li>
+        <li>Whether the train's headlight shows on his screen. It's a warm glow on the tiles ahead, clear on the pick screen but subtle on some tile colors in the tunnel.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="in">
+    <h2>One decision: what kind of spiral?</h2>
+    <p>You asked for hills and spirals. Phase 2 finished five days early, so I'd do them next, before the phase 3 intro, because the intro's camera circles the creature's body and has to follow its new shape. Hills are the same work either way. The spiral can go two ways:</p>
+    <div class="opts">
+      <div class="opt rec">
+        <div><h3>A helix</h3><span class="tag">My pick</span></div>
+        <div><small>What he gets</small>The tunnel circles round while it climbs or drops, like a parking-garage ramp. The floor stays under him while the world swings past sideways. From outside, the creature's body coils like a snake.</div>
+        <div><small>Cost</small>Moderate. The bends get tighter than any today, the legs have to reach down to the floor as the body rises, and the finish camera has to handle slopes. Up stays up, which is gentler on a small screen.</div>
+      </div>
+      <div class="opt">
+        <div><h3>A corkscrew</h3></div>
+        <div><small>What he gets</small>The tunnel twists, so he rolls round the walls and the whole world spins. The most Mario Kart of the two.</div>
+        <div><small>Cost</small>More work. The camera, gates, walls and pads all have to roll with the tunnel. A spinning world can be dizzying on a phone held in small hands.</div>
+      </div>
+      <div class="opt">
+        <div><h3>One of each</h3></div>
+        <div><small>What he gets</small>A helix in the stegosaurus, and a short corkscrew saved for the centipede's longer ride.</div>
+        <div><small>Cost</small>Both costs. The corkscrew would land in phase 4 with the centipede, the part we'd cut first if time runs short.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>Rough edges, and when they're fixed</h2>
+    <ul>
+      <li>The creature is still small at the finish, and its head doesn't move yet. Both come in phase 3, with the intro and your recordings.</li>
+      <li>The car's swoosh is close to the photo but not exact. The studio page is the place to judge it.</li>
+    </ul>
+  </div>
+</section>
+<div class="tiles"></div>
+<footer><div class="in">Game stills only. No family photos or reference pictures are on this page. Private to you.</div></footer>
+</body>
+</html>

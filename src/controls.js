@@ -10,6 +10,7 @@ export class Controls {
     this.steer = 0;
     this.onFirstTouch = null;
     this.onPedal = null;
+    this.onRelease = null; // a phone only allows sound to start when a finger LIFTS
     this._pointerId = null;
     this._target = 0; // where steer is headed while a finger is down
     this._keySteer = 0;
@@ -31,6 +32,7 @@ export class Controls {
       this._target = this._sideOf(e.clientX);
     });
     const release = (e) => {
+      if (this.onRelease && e.type === 'pointerup') this.onRelease();
       if (e.pointerId !== this._pointerId) return;
       this._pointerId = null;
       this.throttle = this._keyGo;

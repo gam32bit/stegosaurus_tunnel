@@ -7,6 +7,10 @@ import * as THREE from 'three';
 // back and widens the view; a wall burst shakes it.
 //
 // After the finish it drifts up and around to look back at the car.
+//
+// Each vehicle sets how high the camera rides (the train is taller, so the
+// camera sits higher to see over its roof), and swoopFrom() glides it in from
+// wherever it was — the pick screen — instead of jumping.
 export class TunnelCam {
   constructor(camera, track, cfg) {
     this.camera = camera;
@@ -23,11 +27,30 @@ export class TunnelCam {
     this.finishK = 0;
     this.orbit = 0;
     this._baseFov = camera.fov;
+    this.height = cfg.cam.height;
+    this.lookUp = cfg.cam.lookUp;
+    this.swoopT = 0;
+    this.swoopDur = 0;
+    this._fromPos = new THREE.Vector3();
+    this._fromLook = new THREE.Vector3();
   }
+
+  // ride height for this vehicle: { height, lookUp }
+  fit(v) { this.height = v.height; this.lookUp = v.lookUp; }
+
+  // glide in from the camera's current place over `dur` seconds
+  swoopFrom(look, dur) {
+    this._fromPos.copy(this.camera.position);
+    this._fromLook.copy(look);
+    this.swoopT = 0;
+    this.swoopDur = dur;
+  }
+
+  get swooping() { return this.swoopT < this.swoopDur; }
 
   shake(amp) { this.shakeAmp = Math.max(this.shakeAmp, amp); this.shakeT = 0.35; }
 
-  reset() { this.finishK = 0; this.orbit = 0; this.boost = 0; this.lx = 0; }
+  reset() { this.finishK = 0; this.orbit = 0; this.boost = 0; this.lx = 0; this.swoopDur = 0; this.swoopT = 0; }
 
   update(dt, rider) {
     const c = this.c, k = Math.min(1, dt * c.damp);
@@ -35,8 +58,8 @@ export class TunnelCam {
     this.lx += (-rider.lane * c.follow - this.lx) * k;
 
     const back = c.dist + this.boost * this.cfg.boost.pullBack;
-    this.track.toWorld(rider.s - back, this.lx, c.height + this.boost * 0.12, this._pos);
-    this.track.toWorld(rider.s + c.lookAhead, -rider.lane * 0.5, c.lookUp, this._look);
+    this.track.toWorld(rider.s - back, this.lx, this.height + this.boost * 0.12, this._pos);
+    this.track.toWorld(rider.s + c.lookAhead, -rider.lane * 0.5, this.lookUp, this._look);
 
     // past the finish: swing round in front of the car and look back at it,
     // with the creature's tail behind it
@@ -55,6 +78,13 @@ export class TunnelCam {
       this._pos.lerp(this._tmp, e);
       this._tmp.set(rider.pos.x - fx * 12, 1.6, rider.pos.z - fz * 12);
       this._look.lerp(this._tmp, e);
+    }
+
+    if (this.swoopT < this.swoopDur) {
+      this.swoopT = Math.min(this.swoopDur, this.swoopT + dt);
+      const x = this.swoopT / this.swoopDur, e = x * x * (3 - 2 * x);
+      this._pos.lerpVectors(this._fromPos, this._pos, e);
+      this._look.lerpVectors(this._fromLook, this._look, e);
     }
 
     if (this.shakeT > 0) {

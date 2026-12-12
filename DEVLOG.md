@@ -3,26 +3,24 @@
 ## Now
 _Updated 2026-12-12_
 
-- **Works:** the whole stegosaurus ride in the blue car. Joseph played it on
-  his phone on 12 Dec: "looking great honestly". Tap to go, tap a side to
-  steer. Gates and smash walls alternate, and a rainbow pad appears after
-  three for a boost. The car goes out the tail to tile confetti and a
-  ride-again button.
-- **Decided:** ride length stays as is (25–40 s). He tried it and it's fine.
-- **Not yet checked:** he didn't report a frame-rate number, and nobody has
-  said whether the stand-in sounds are OK. The creature is small on screen at
-  the finish, and the head doesn't move yet (both come in phase 3).
-- **New request:** more variety, "Mario Kart vibes": going up and down, and
-  spirals where you spin for a while. Two things are still open:
-  - What "spiral" means. Either a helix (circling round while climbing or
-    dropping, like a parking-garage ramp) or a corkscrew (the tunnel twists,
-    so the car rolls round the walls and the world spins). Both are possible.
-  - Where it goes in the schedule. Phase 1 finished 3 days early. It should
-    land before the phase 3 intro, because the intro's camera circles the body
-    and must follow the new shape.
-- **Next:** phase 2 (~Dec 17): the train, the pick-a-vehicle screen and the
-  studio page. Then the hills and spirals. Voice recordings into
-  `recordings/` whenever they're ready.
+- **Works:** pick the blue car or the train, then ride the stegosaurus. The
+  pick screen has a trap door for the vehicle he didn't choose and a "You
+  selected TRAIN/CAR" banner. Both vehicles ride it, with engine sounds and
+  boost speed lines. Joseph played it on the phone: 60 fps, sound working,
+  "selection looks better, length felt good, boost looks good".
+- **Just changed, not yet tried on the phone:** taps now carry farther (one
+  tap rolls about 7 m) and the tap sounds last about a second. This makes
+  rides about 25 s however he taps. If that feels short, lengthen the body.
+  The 60 fps reading was taken before the body got 1.6× longer, so it needs
+  re-reading, especially in a boost.
+- **Open:**
+  - The spiral decision is still unanswered: helix, corkscrew, or one of
+    each. Don't start hills until he answers.
+  - He says the creature "doesn't really look like a stegosaurus" yet; to
+    revisit later.
+- **Next:** hills and spirals once he decides, then phase 3 (~Dec 19): the
+  living intro, the finish celebration and his voice recordings, which
+  haven't arrived in `recordings/` yet.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
@@ -56,3 +54,43 @@ automatically:
 - the smoke test's 39 m minimum bend radius (a helix needs tighter);
 - the legs, which must reach the flat floor when the body rises;
 - the finish and overview cameras, which assume a level track.
+
+## 2026-12-12 — phase 2: the train, the pick screen, and a faster ride
+**Lights.** Both vehicles share two point lights owned by the scene (`LampRig`).
+The number of lights never changes, so no material recompiles when the vehicle
+or screen changes; a recompile would stutter on the phone. `scripts/stills/perf.mjs`
+checks this: the shader count stays at 24.
+
+**Sound unlock.** Chrome doesn't count a touch's finger-down as a user
+gesture; the lift does. So picking happens on the button's click, and sound
+also unlocks on `pointerup`. The headless test browser plays sound with no
+tap at all, so this can only be checked on the phone. Joseph heard sound and
+doesn't mind which tap starts it. That browser also draws in software at
+12–16 fps, so the game runs slower than real time there. The tests wait for
+a state rather than a fixed time.
+
+**Speed.** Joseph asked for ~25 instead of ~15. Every speed and every
+distance along the course was scaled ×1.6 together (the starred lines in
+config), so ride time and the felt turning rate stayed the same. A new smoke
+check makes sure a tapped boost across the finish stops before the runway
+ends. He then asked for taps to carry farther: `tapBoost` 3.2→6, `coastDecel`
+3.5→2.4. That moved ride time from 25–39 s to about 25 s for everyone, which
+he hasn't felt yet.
+
+**Steam and chugging.** At the new speed, steam drifted back into the camera.
+Each puff now keeps enough of the train's speed that it never trails more
+than about 2.5 m. The train's chug sound fires on the same counter as its
+steam puffs, not on wheel turns: at 25 m/s the wheels spin about 16 times a
+second, which would buzz.
+
+**Car engine.** The car's engine is one voice made once. Taps rev it by
+bending its pitch (detune), while speed sets the base pitch, so the two never
+fight over the same control. Hammering taps creates zero new sounds
+(`sound.mjs` counts them). The siren as the car's show-off was replaced by
+"vroom VROOM" at his request; the siren stays on the boost.
+
+**Trap door.** The opaque floor already hides anything below y = 0, so a
+sinking vehicle reads as falling through. The doors slide apart rather than
+swinging down, because a flap swinging below the floor would vanish at once.
+The banner sits top-middle, so it doesn't cover the vehicles.
+

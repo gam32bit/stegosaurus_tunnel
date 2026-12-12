@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <link rel="icon" href="data:," />
+  <title>Stego — vehicle studio</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #4a5266; touch-action: none; }
+    body { font-family: ui-rounded, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    canvas { display: block; }
+    #bar { position: fixed; left: 0; right: 0; top: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+           padding: 10px 8px calc(10px + env(safe-area-inset-top)); }
+    #bar button { border: none; border-radius: 999px; padding: 8px 14px; font: 600 15px/1 inherit; font-family: inherit;
+                  background: rgba(255,255,255,.85); color: #1d2230; cursor: pointer; }
+    #bar button.on { background: #1d2230; color: #fff; }
+    #bar .gap { width: 10px; }
+    #note { position: fixed; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); text-align: center;
+            color: #e8ecf6; font-size: 13px; opacity: .75; pointer-events: none; }
+    body.still #bar, body.still #note { display: none; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <button data-v="car">car</button><button data-v="train">train</button><span class="gap"></span>
+    <button data-view="three">¾</button><button data-view="side">side</button><button data-view="back">back</button><button data-view="front">front</button><span class="gap"></span>
+    <button id="spin">spin</button><button id="roll">roll</button><button id="show">show off 🔊</button>
+  </div>
+  <div id="note">drag to turn it · tap it to show off (with sound)</div>
+  <script type="module" src="/src/studio.js"></script>
+</body>
+</html>

@@ -16,12 +16,23 @@ export const CLIP_GROUPS = {
 export const CLIP_GAIN = 0.9;
 
 export class Sfx {
-  constructor() {
+  constructor(opts = {}) {
+    this.tapLength = opts.tapLength ?? 1.0; // seconds a tap's rev / chuff lasts (config.js: sound)
     this.ctx = null;
     this.clips = new Map();
     this.last = {};
     this.loading = false;
     this.busyUntil = 0; // a voice clip is playing until then — never stack voices
+    this.eng = null;    // the car's engine voice, made once
+    this.engAt = 0;
+    this.lastChuff = 0;
+    // switching apps mid-ride: silence everything, pick up again on return
+    if (typeof document !== 'undefined')
+      document.addEventListener('visibilitychange', () => {
+        if (!this.ctx) return;
+        if (document.hidden) this.ctx.suspend().catch(() => {});
+        else this.ctx.resume().catch(() => {});
+      });
   }
 
   // call from inside a tap handler
@@ -83,12 +94,24 @@ export class Sfx {
     o.stop(t + dur + 0.02);
   }
 
+  // two seconds of hiss, made once and played from a random spot each time
+  // (a fresh buffer per sound would churn memory on a phone at ~10 chuffs/s)
+  _noiseBuf() {
+    if (!this.noise) {
+      const n = this.ctx.sampleRate * 2;
+      this.noise = this.ctx.createBuffer(1, n, this.ctx.sampleRate);
+      const d = this.noise.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    }
+    return this.noise;
+  }
+
   _noise(t, dur, amp, type, freq, q = 1, f1 = null) {
-    const buf = this.ctx.createBuffer(1, Math.max(1, (this.ctx.sampleRate * dur) | 0), this.ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = this._noiseBuf();
+    src.loop = true;
+    src.loopStart = 0;
+    src.loopEnd = 2;
     const f = this.ctx.createBiquadFilter();
     f.type = type;
     f.frequency.setValueAtTime(freq, t);
@@ -101,31 +124,238 @@ export class Sfx {
     src.connect(f);
     f.connect(g);
     g.connect(this.ctx.destination);
-    src.start(t);
+    src.start(t, Math.random() * 1.9);
+    src.stop(t + dur + 0.05);
   }
 
-  // every tap: a soft little "vrm" that revs higher with speed
-  vroom(frac = 0) {
+  // ---- the car's engine ------------------------------------------------------
+  // One engine voice, made once: two buzzy saws a hair apart (the "grr") over
+  // a low square, through a filter, with a putter from the cylinders firing.
+  // It hums quietly with speed and goes silent when the car stops; every tap
+  // revs it ("vrrRRM") on top. Revs bend the pitch with detune, the hum sets
+  // the base pitch, so the two never fight over the same knob.
+  _engine() {
+    if (this.eng) return this.eng;
+    const c = this.ctx;
+    const filt = c.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 420;
+    filt.Q.value = 3;
+    const chop = c.createGain(); // the putter
+    chop.gain.value = 0.75;
+    const lfo = c.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 22;
+    const lfoAmt = c.createGain();
+    lfoAmt.gain.value = 0.25;
+    lfo.connect(lfoAmt);
+    lfoAmt.connect(chop.gain);
+    const hum = c.createGain(); hum.gain.value = 0;
+    const rev = c.createGain(); rev.gain.value = 0;
+    filt.connect(chop);
+    chop.connect(hum);
+    chop.connect(rev);
+    hum.connect(c.destination);
+    rev.connect(c.destination);
+    const oscs = [['sawtooth', 1, 0.5], ['sawtooth', 1.013, 0.35], ['square', 0.5, 0.45]].map(([type, mul, a]) => {
+      const o = c.createOscillator();
+      o.type = type;
+      o.frequency.value = 50 * mul;
+      const g = c.createGain();
+      g.gain.value = a;
+      o.connect(g);
+      g.connect(filt);
+      o.start();
+      return { o, mul };
+    });
+    lfo.start();
+    this.eng = { filt, lfo, hum, rev, oscs, bends: [...oscs.map((x) => x.o.detune), lfo.detune, filt.detune] };
+    return this.eng;
+  }
+
+  // every frame: the engine's hum follows the car's speed (0 = silent)
+  engine(frac) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    if (t - this.engAt < 1 / 15) return; // a few updates a second is plenty
+    this.engAt = t;
+    const e = this._engine();
+    const f = Math.min(frac, 2.3);
+    const base = 46 + 60 * f;
+    for (const { o, mul } of e.oscs) o.frequency.setTargetAtTime(base * mul, t, 0.12);
+    e.lfo.frequency.setTargetAtTime(base * 0.4, t, 0.12);
+    e.filt.frequency.setTargetAtTime(380 + 420 * f, t, 0.12);
+    e.hum.gain.setTargetAtTime(0.06 * Math.min(1, f * 1.5), t, 0.15);
+  }
+
+  // the engine off right now (back to the pick screen, a fresh ride)
+  engineOff() {
+    if (!this.eng) return;
+    const t = this.ctx.currentTime;
+    for (const g of [this.eng.hum.gain, this.eng.rev.gain]) { g.cancelScheduledValues(t); g.setTargetAtTime(0, t, 0.04); }
+  }
+
+  // a tap in the car: a quick rev up and back down
+  rev(frac = 0, big = false, delay = 0) {
+    if (!this._ensure()) return;
+    const e = this._engine();
+    const t = this.ctx.currentTime + delay;
+    if (delay === 0) this.engine(frac); // wake the hum at the right pitch first
+    // "vrrRRRMMMmmm": up fast, hold a moment, then wind down slowly — the
+    // whole thing lasts about tapLength seconds (a big one, a bit less)
+    const L = big ? 0.6 : this.tapLength;
+    const hold = 0.25 * L, fall = 0.3 * L;
+    const up = big ? 1100 : 800; // cents: a fifth-and-a-bit up, more for a big one
+    for (const p of e.bends) {
+      const k = p === e.filt.detune ? 1.8 : 1;
+      p.cancelScheduledValues(t);
+      p.setTargetAtTime(up * k, t, 0.04);
+      p.setTargetAtTime(0, t + hold, fall);
+    }
+    const g = e.rev.gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(big ? 0.2 : 0.15, t, 0.02);
+    g.setTargetAtTime(0, t + hold, fall * 0.9);
+  }
+
+  // ---- the train's engine ------------------------------------------------------
+  // a steam "CHUFF-chuff", one per puff of smoke from the stack, so what he
+  // hears and what he sees keep the same beat
+  chug(frac = 0, strong = false) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    const t = this.ctx.currentTime;
+    if (t - this.lastChuff < 0.07) return; // a tap's big chuff just played
+    const f = Math.min(frac, 1.6);
+    this._noise(t, strong ? 0.14 : 0.1, (strong ? 0.2 : 0.11) * (0.6 + 0.4 * Math.min(1, f)), 'bandpass', 800 + 500 * f, 0.8, 320);
+    if (strong) this._tone('sine', 80, 48, t, 0.11, 0.09);
+  }
+
+  // picked on the pick screen: the engine getting going, "chugga-chugga"
+  chugga() {
+    if (!this._ensure()) return;
+    const t0 = this.ctx.currentTime;
+    [0, 0.2, 0.36, 0.5, 0.62, 0.73].forEach((dt, i) => {
+      const strong = i % 2 === 0;
+      this._noise(t0 + dt, strong ? 0.15 : 0.11, strong ? 0.24 : 0.14, 'bandpass', 900 + i * 90, 0.8, 320);
+      if (strong) this._tone('sine', 85, 50, t0 + dt, 0.11, 0.1);
+    });
+  }
+
+  // the train's every tap: a breathy steam "chuff" with a soft low thump,
+  // quicker and brighter with speed
+  chuff(frac = 0) {
     if (!this._ensure()) return;
     const t = this.ctx.currentTime;
-    const f0 = 90 * (1 + 0.8 * frac);
-    const filt = this.ctx.createBiquadFilter();
-    filt.type = 'lowpass';
-    filt.frequency.value = 700 + 900 * frac;
-    filt.connect(this.ctx.destination);
-    const o = this.ctx.createOscillator();
-    o.type = 'square';
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(f0 * 2.2, t + 0.05);
-    o.frequency.exponentialRampToValueAtTime(f0, t + 0.16);
+    if (t - this.lastChuff < 0.1) return; // fingers mashing: one chuff is plenty
+    this.lastChuff = t;
+    // one hiss: a sharp CHUFF that trails off into steam over tapLength seconds
+    const L = this.tapLength;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this._noiseBuf();
+    src.loop = true;
+    const f = this.ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 0.8;
+    f.frequency.setValueAtTime(1500 + 900 * Math.min(frac, 1.5), t);
+    f.frequency.exponentialRampToValueAtTime(700, t + 0.15);
+    f.frequency.exponentialRampToValueAtTime(2400, t + L); // the steam thins out and rises
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.12, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    g.gain.exponentialRampToValueAtTime(0.24, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.07, t + 0.18);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + L);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.ctx.destination);
+    src.start(t, Math.random() * 1.9);
+    src.stop(t + L + 0.05);
+    // a new tap cuts the last one's tail short, so mashing never piles up
+    if (this.lastTail) {
+      const lg = this.lastTail.gain; // (hold where it is, then fade — no click)
+      if (lg.cancelAndHoldAtTime) lg.cancelAndHoldAtTime(t); else lg.cancelScheduledValues(t);
+      lg.setTargetAtTime(0.0001, t, 0.02);
+    }
+    this.lastTail = g;
+    this._tone('sine', 110, 60, t, 0.14, 0.13);
+  }
+
+  // steam whistle: three pipes sounding a chord, breathy, a short "toot"
+  // then a long "tooooot" that sags a little at the end
+  toot(n = 2) {
+    if (!this._ensure()) return;
+    const t0 = this.ctx.currentTime;
+    const notes = [[0, 0.2], [0.27, 0.6]].slice(-n);
+    for (const [dt, dur] of notes) {
+      const t = t0 + dt;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = 'lowpass';
+      filt.frequency.value = 2400;
+      filt.connect(this.ctx.destination);
+      for (const [f, a] of [[523, 0.09], [659, 0.075], [784, 0.06]]) {
+        const o = this.ctx.createOscillator();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f * 0.96, t);
+        o.frequency.linearRampToValueAtTime(f, t + 0.05);
+        o.frequency.setValueAtTime(f, t + dur - 0.08);
+        o.frequency.linearRampToValueAtTime(f * 0.97, t + dur);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(a, t + 0.04);
+        g.gain.setValueAtTime(a, t + dur - 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+        o.connect(g);
+        g.connect(filt);
+        o.start(t);
+        o.stop(t + dur + 0.08);
+      }
+      this._noise(t, dur + 0.05, 0.05, 'bandpass', 2600, 1.5); // the breath of steam
+    }
+  }
+
+  // steam letting off: a soft hiss
+  hiss() {
+    if (!this._ensure()) return;
+    this._noise(this.ctx.currentTime, 0.7, 0.12, 'highpass', 3500, 0.7);
+  }
+
+  // the car's siren: "wee-woo wee-woo", soft-edged
+  siren(times = 2) {
+    if (!this._ensure()) return;
+    const t0 = this.ctx.currentTime;
+    const filt = this.ctx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.value = 1800;
+    filt.connect(this.ctx.destination);
+    for (let i = 0; i < times * 2; i++) {
+      const f = i % 2 ? 720 : 960;
+      this._tone('square', f, f, t0 + i * 0.26, 0.25, 0.045, filt);
+      this._tone('triangle', f, f, t0 + i * 0.26, 0.25, 0.08, filt);
+    }
+  }
+
+  // the trap door on the pick screen: a falling slide-whistle "wheee-ooo"
+  drop() {
+    if (!this._ensure()) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(1500, t);
+    o.frequency.exponentialRampToValueAtTime(260, t + 0.75);
+    const vib = this.ctx.createOscillator(); // a little wobble, like a real slide whistle
+    vib.frequency.value = 9;
+    const vibAmt = this.ctx.createGain();
+    vibAmt.gain.value = 22;
+    vib.connect(vibAmt);
+    vibAmt.connect(o.frequency);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.13, t + 0.04);
+    g.gain.setValueAtTime(0.13, t + 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
     o.connect(g);
-    g.connect(filt);
-    o.start(t);
-    o.stop(t + 0.2);
+    g.connect(this.ctx.destination);
+    o.start(t); vib.start(t);
+    o.stop(t + 0.85); vib.stop(t + 0.85);
   }
 
   // gate: four rising bell notes (vroom's arrival chime)

@@ -220,7 +220,7 @@ export function buildStego(scene, track, cfg) {
         let g = 0, hue = 0;
         if (boostK > 0) { // a rainbow that runs on ahead of the car
           const d = tile.s - riderS;
-          g = boostK * 0.8 * Math.exp(-(((d - 14) / 26) ** 2));
+          g = boostK * 0.8 * Math.exp(-(((d - 22) / 42) ** 2));
           hue = fract(tile.s * 0.012 - t * 0.8);
         }
         for (const p of pulses) {

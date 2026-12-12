@@ -12,6 +12,7 @@
            font-family: "SF Pro Rounded", ui-rounded, -apple-system, "Segoe UI", Roboto, sans-serif; }
     canvas { display: block; }
     #hint {
+      opacity: 0;
       position: fixed; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom)); transform: translateX(-50%);
       background: rgba(255,255,255,.92); color: #1d2230; font-size: 15px; font-weight: 600;
       padding: 10px 18px; border-radius: 999px; pointer-events: none; white-space: nowrap;
@@ -30,10 +31,37 @@
     @keyframes glow { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.15); filter: brightness(1.5); } }
     .round { position: fixed; border: none; border-radius: 50%; padding: 0; cursor: pointer;
              background: rgba(255,255,255,.92); box-shadow: 0 3px 14px rgba(0,0,0,.4); }
-    #again { left: 50%; top: 58%; width: 120px; height: 120px; transform: translate(-50%, -50%) scale(0);
-             transition: transform .45s cubic-bezier(.3,1.6,.5,1); }
-    #again.show { transform: translate(-50%, -50%) scale(1); }
+    /* the two finish buttons: ride again (arrow) and pick again (a picture of both vehicles) */
+    #again, #pickagain { top: 58%; width: 120px; height: 120px; transform: translate(-50%, -50%) scale(0);
+             transition: transform .45s cubic-bezier(.3,1.6,.5,1); overflow: hidden; }
+    #again { left: 30%; }
+    #pickagain { left: 70%; transition-delay: .15s; }
+    #again.show, #pickagain.show { transform: translate(-50%, -50%) scale(1); }
+    #pickagain img { width: 100%; height: 100%; display: block; }
     #again svg, #restart svg { width: 60%; height: 60%; }
+    /* the pick screen: each half of the screen is one big invisible button */
+    .half { position: fixed; top: 0; bottom: 0; width: 50%; border: none; padding: 0; margin: 0;
+            background: transparent; cursor: pointer; display: none; }
+    #pickcar { left: 0; }
+    #picktrain { right: 0; }
+    body[data-mode="pick"] .half { display: block; }
+    /* "You selected TRAIN": flashes up in the middle when he picks; taps go
+       straight through it to the halves underneath, so he can still change his mind */
+    #picked { position: fixed; left: 0; right: 0; top: 13%; text-align: center; pointer-events: none;
+              opacity: 0; z-index: 6; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 24px rgba(0,0,0,.45); }
+    #picked small { display: block; font-size: clamp(18px, min(6vw, 7vh), 34px); font-weight: 700; letter-spacing: .02em; }
+    #picked b { display: block; will-change: transform; font-size: clamp(40px, min(17vw, 19vh), 96px); font-weight: 900; line-height: 1;
+                letter-spacing: .04em; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; }
+    #picked.car b { color: #3d7dff; }
+    #picked.train b { color: #ff8a1f; }
+    #picked.show { animation: pickpop .45s cubic-bezier(.2,1.6,.4,1) both; }
+    #picked.show b { animation: pickflash .5s ease-in-out .45s infinite alternate; }
+    #picked.out { animation: pickout .35s ease-in both; }
+    @keyframes pickout { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.15); } }
+    @keyframes pickpop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+    @keyframes pickflash { from { transform: scale(1); } to { transform: scale(1.08); } } /* size only: cheap to animate */
+    body[data-mode="pick"] #pips, body[data-mode="swoop"] #pips,
+    body[data-mode="pick"] #restart, body[data-mode="swoop"] #restart { display: none; }
     #restart { top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
                width: 44px; height: 44px; opacity: .8; }
     #debug { position: fixed; bottom: calc(70px + env(safe-area-inset-bottom)); left: 12px; display: none;
@@ -44,10 +72,14 @@
 <body>
   <div id="hint">tap tap tap to go! &nbsp;·&nbsp; tap a side to turn</div>
   <div id="pips"><i></i><i></i><i></i></div>
+  <div id="picked"><small>You selected</small><b></b></div>
   <button id="again" class="round" aria-label="Ride again">
     <svg viewBox="0 0 24 24" fill="none" stroke="#1d2230" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg>
   </button>
+  <button id="pickagain" class="round" aria-label="Pick again"><img alt="" /></button>
+  <button id="pickcar" class="half" aria-label="The blue car"></button>
+  <button id="picktrain" class="half" aria-label="The train"></button>
   <button id="restart" class="round" aria-label="Start over">
     <svg viewBox="0 0 24 24" fill="none" stroke="#1d2230" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg>
