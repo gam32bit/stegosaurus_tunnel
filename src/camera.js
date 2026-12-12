@@ -1,0 +1,87 @@
+import * as THREE from 'three';
+
+// The chase camera, adapted from vroom's — but it lives INSIDE the tunnel,
+// low, like the floor-level videos. It is placed by distance along the track
+// (a few meters behind the car), never by a straight line behind it, so on a
+// bend it follows the curve instead of cutting through a wall. Boost pulls it
+// back and widens the view; a wall burst shakes it.
+//
+// After the finish it drifts up and around to look back at the car.
+export class TunnelCam {
+  constructor(camera, track, cfg) {
+    this.camera = camera;
+    this.track = track;
+    this.cfg = cfg;
+    this.c = cfg.cam;
+    this._pos = new THREE.Vector3();
+    this._look = new THREE.Vector3();
+    this._tmp = new THREE.Vector3();
+    this.lx = 0;
+    this.boost = 0;
+    this.shakeT = 0;
+    this.shakeAmp = 0;
+    this.finishK = 0;
+    this.orbit = 0;
+    this._baseFov = camera.fov;
+  }
+
+  shake(amp) { this.shakeAmp = Math.max(this.shakeAmp, amp); this.shakeT = 0.35; }
+
+  reset() { this.finishK = 0; this.orbit = 0; this.boost = 0; this.lx = 0; }
+
+  update(dt, rider) {
+    const c = this.c, k = Math.min(1, dt * c.damp);
+    this.boost += (rider.boostK - this.boost) * Math.min(1, dt * 4);
+    this.lx += (-rider.lane * c.follow - this.lx) * k;
+
+    const back = c.dist + this.boost * this.cfg.boost.pullBack;
+    this.track.toWorld(rider.s - back, this.lx, c.height + this.boost * 0.12, this._pos);
+    this.track.toWorld(rider.s + c.lookAhead, -rider.lane * 0.5, c.lookUp, this._look);
+
+    // past the finish: swing round in front of the car and look back at it,
+    // with the creature's tail behind it
+    if (rider.finished) this.finishK = Math.min(1, this.finishK + dt * 0.6);
+    if (this.finishK > 0) {
+      this.orbit += dt * 0.3;
+      const e = this.finishK * this.finishK * (3 - 2 * this.finishK);
+      const h = this.track.heading(rider.s);
+      // only a little off straight-ahead: a phone held upright sees a narrow
+      // slice side to side, and the car and the creature must both fit in it
+      const a = 0.22 + 0.1 * Math.sin(this.orbit);
+      const fx = Math.sin(h), fz = Math.cos(h), lx = Math.cos(h), lz = -Math.sin(h);
+      const r = 9;
+      this._tmp.set(rider.pos.x + (fx * Math.cos(a) + lx * Math.sin(a)) * r, 3.0,
+        rider.pos.z + (fz * Math.cos(a) + lz * Math.sin(a)) * r);
+      this._pos.lerp(this._tmp, e);
+      this._tmp.set(rider.pos.x - fx * 12, 1.6, rider.pos.z - fz * 12);
+      this._look.lerp(this._tmp, e);
+    }
+
+    if (this.shakeT > 0) {
+      this.shakeT -= dt;
+      const a = this.shakeAmp * Math.max(0, this.shakeT / 0.35);
+      this._pos.x += (Math.random() - 0.5) * a;
+      this._pos.y += (Math.random() - 0.5) * a;
+      this._pos.z += (Math.random() - 0.5) * a;
+      if (this.shakeT <= 0) this.shakeAmp = 0;
+    }
+
+    this.camera.position.copy(this._pos);
+    this.camera.lookAt(this._look);
+    this._applyFov();
+  }
+
+  _applyFov(force = false) {
+    const fov = this._baseFov + this.boost * this.cfg.boost.fovKick;
+    if (force || Math.abs(fov - this.camera.fov) > 0.01) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  resize(w, h) {
+    this.camera.aspect = w / h;
+    this._baseFov = h >= w ? this.c.fovPortrait : this.c.fovLandscape;
+    this._applyFov(true);
+  }
+}

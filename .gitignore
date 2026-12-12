@@ -35,3 +35,6 @@ __pycache__/
 .venv/
 venv/
 .claude/settings.local.json
+
+# review stills: large, and kept out of history like vroom's
+reviews/images/

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stego, phase 1: the stego ride</title>
+<meta name="claude:search" content="A progress review for a toddler tunnel-racing game where a toy car drives through a living stegosaurus built from see-through magnetic tiles. It shows phone-sized stills of one ride, steps to try it on a phone, a speed comparison for the boost, and a decision about ride length. Dark page with bright tile colors, like playtest notes or a project status report.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0f17;--band:#151826;--ink:#eef0f8;--dim:#a9aec4;--yellow:#f7c531;--blue:#3b6ee0;--pink:#f27aaa;--teal:#1eb3a4;--orange:#f2871c;--purple:#9a5cd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(34px,6vw,52px)}
+h2{font-size:clamp(26px,4vw,36px)}
+h3{font-size:20px;margin-bottom:.3em}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--yellow)}
+code{font-size:.92em;background:#ffffff14;padding:.1em .35em;border-radius:5px;overflow-wrap:anywhere}
+section{padding:56px 20px}
+.in{max-width:1180px;margin:0 auto}
+.tiles{height:14px;background:linear-gradient(90deg,var(--yellow) 0 12.5%,var(--orange) 0 25%,#e5412c 0 37.5%,var(--pink) 0 50%,var(--purple) 0 62.5%,var(--blue) 0 75%,var(--teal) 0 87.5%,#6bc6ef 0)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.hero .sub{color:var(--dim);font-size:15px;margin-bottom:14px}
+.lead{font-size:19px}
+.ask{background:var(--yellow);color:#17140a;border-radius:14px;padding:18px 22px;margin-top:22px}
+.ask p{margin:0}
+.ask b{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px}
+.phone{justify-self:center;width:min(330px,100%);border:10px solid #23273a;border-radius:34px;overflow:hidden;background:#000;box-shadow:0 30px 80px #3b6ee055}
+.phone img{display:block;width:100%;height:auto}
+.blue{background:var(--blue);color:#fff}
+.blue code{background:#ffffff26}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+ol,ul{margin:0;padding-left:1.3em}
+li{margin:0 0 .55em}
+.blue li::marker{color:var(--yellow);font-weight:700}
+.note{font-size:15px;opacity:.9}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin-top:26px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:14px;border:2px solid #ffffff1a}
+figcaption{font-size:15px;line-height:1.4;margin-top:8px;color:var(--dim)}
+figcaption b{display:block;color:var(--ink);font-family:Fredoka,sans-serif;font-weight:500;font-size:17px}
+.band{background:var(--band)}
+.bars{margin:24px 0 8px;max-width:760px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:14px;align-items:center;margin-bottom:12px}
+.row span{font-size:15px}
+.bar{height:34px;border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-weight:700;font-size:15px;color:#111}
+.opts{display:grid;gap:14px;margin-top:22px}
+.opt{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) minmax(0,1fr);gap:18px;padding:16px 18px;border-radius:12px;background:#ffffff0d}
+.opt.rec{background:#f7c53124;outline:2px solid var(--yellow)}
+.opt h3{margin:0}
+.opt small{display:block;color:var(--dim);font-size:13px;margin-bottom:2px}
+.tag{display:inline-block;background:var(--yellow);color:#17140a;font-size:13px;font-weight:700;border-radius:20px;padding:1px 10px;margin-top:6px}
+.ok li::marker{content:"✓  ";color:var(--teal)}
+.no li::marker{content:"?  ";color:var(--pink);font-weight:700}
+footer{padding:28px 20px 48px;color:var(--dim);font-size:14px}
+@media(max-width:760px){
+  .hero .in,.two{grid-template-columns:minmax(0,1fr)}
+  .opt{grid-template-columns:minmax(0,1fr);gap:6px}
+  .row{grid-template-columns:minmax(0,1fr);gap:4px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  section{padding:40px 16px}
+}
+</style>
+</head>
+<body>
+<div class="tiles"></div>
+
+<section class="hero">
+  <div class="in">
+    <div>
+      <p class="sub">Stego · phase 1 review · 12 December 2026</p>
+      <h1>The stego ride is ready to drive</h1>
+      <p class="lead">Phase 1 is done, three days ahead of the 15 December target. In the blue car you drive in through the stegosaurus's mouth and the length of its see-through body. Along the way you pass glowing gates, smash tile walls, hit the rainbow pad for a boost, and come out under the tail to a confetti finish.</p>
+      <p>The animated intro, the train, the pick screens and your recorded voice clips come in later phases. For now the creature sits still and the sounds are synthesized stand-ins.</p>
+      <div class="ask"><p><b>What I need from you:</b> play it on your phone, ideally with Dylan driving, and decide one thing: how long a ride should be (see below).</p></div>
+    </div>
+    <div class="phone"><img src="images/2026-12-12-phase-1-07-boost.png" alt="Inside the tile tunnel during a boost: the walls are washed in pale rainbow light and stars stream out behind the blue car." width="618" height="1290"></div>
+  </div>
+</section>
+
+<section class="blue">
+  <div class="in two">
+    <div>
+      <h2>Try it on your phone</h2>
+      <ol>
+        <li>On the computer, paste into a terminal:<br><code>cd ~/projects/stego &amp;&amp; npm run dev</code></li>
+        <li>It prints a <b>Network:</b> address. Open that on the phone, on home Wi-Fi.</li>
+        <li>Add <code>?debug</code> to the end of the address to see the speed and the frame rate in a corner. Under about 50 frames a second, tell me.</li>
+      </ol>
+      <p class="note">I can't start this for you: a server I run from inside my sandbox can't be reached from the phone.</p>
+    </div>
+    <div>
+      <h2>What to tap</h2>
+      <ul>
+        <li><b>Tap again and again,</b> or hold a finger down, to go. Fast tapping adds a little extra speed. Let go and the car coasts gently to a stop.</li>
+        <li><b>Tap the left or right side</b> to veer. The steering drifts back to the middle, and the car can't leave the tunnel.</li>
+        <li>Each gate or wall lights a <b>pip</b> at the top. After three, a <b>rainbow pad</b> glows up ahead. Drive over it.</li>
+        <li>After the finish, the big round button rides again. The small one at the top right restarts any time.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="in">
+    <h2>One ride, start to finish</h2>
+    <p>Stills from the game in a headless browser, at a phone's size and shape, with taps every 0.15 seconds like a toddler.</p>
+    <div class="grid">
+      <figure><img src="images/2026-12-12-phase-1-01-start.png" alt="The starting view: the creature's wide yellow snout with big eyes, nostrils and white tile teeth, mouth open over the dark floor." loading="lazy" width="618" height="1290"><figcaption><b>The start</b>Facing the open mouth. The eyes peek over the snout.</figcaption></figure>
+      <figure><img src="images/2026-12-12-phase-1-11-head.png" alt="Side view of the head: a yellow tile snout, two round eyes, rows of white triangle teeth, and the lower jaw resting on the floor." loading="lazy" width="618" height="1290"><figcaption><b>The head, from the side</b>Rebuilt this round: wide snout, eyes, teeth top and bottom. It doesn't move yet.</figcaption></figure>
+      <figure><img src="images/2026-12-12-phase-1-02-gate-ahead.png" alt="Inside the tunnel with a pale glowing tile arch ahead and the plates of the back visible through the roof." loading="lazy" width="618" height="1290"><figcaption><b>A gate ahead</b>The glowing arch shimmers softly while it waits.</figcaption></figure>
+      <figure><img src="images/2026-12-12-phase-1-03-gate-passed.png" alt="The moment of driving through the gate: the arch flares in rainbow colors and stars burst overhead." loading="lazy" width="618" height="1290"><figcaption><b>Through the gate</b>The arch flares rainbow and the first pip fills.</figcaption></figure>
+      <figure><img src="images/2026-12-12-phase-1-04-wall-ahead.png" alt="A wall of small colored tiles stacked across the tunnel ahead of the car." loading="lazy" width="618" height="1290"><figcaption><b>A wall ahead</b>Stacked tiles across the whole tunnel, so he can't miss it. The boxes on each side are the legs, seen through the walls.</figcaption></figure>
+      <figure><img src="images/2026-12-12-phase-1-05-wall-smash.png" alt="Just after the wall bursts: loose tiles tumble through the air around the car." loading="lazy" width="618" height="1290"><figcaption><b>Smash!</b>The wall bursts into tumbling tiles. The camera gives a little shake.</figcaption></figure>
+      <figure><img src="images/2026-12-12-phase-1-06-pad-ahead.png" alt="All three pips are lit; down the tunnel a rainbow glow hovers over the floor with stars rising from it." loading="lazy" width="618" height="1290"><figcaption><b>The rainbow pad</b>After three pips, the pad appears with a glow and rising stars so it shows from far off.</figcaption></figure>
+      <figure><img src="images/2026-12-12-phase-1-07-boost.png" alt="During the boost the tunnel is washed in pale rainbow light and stars trail behind the car." loading="lazy" width="618" height="1290"><figcaption><b>Boost</b>Twice as fast or more, for 4 seconds. The camera pulls back and the tiles flash rainbow.</figcaption></figure>
+      <figure><img src="images/2026-12-12-phase-1-08-tail-exit.png" alt="Out of the tunnel: the car on the dark floor with a few stars behind it." loading="lazy" width="618" height="1290"><figcaption><b>Out the tail</b>Back on the dark floor, rolling toward the finish.</figcaption></figure>
+      <figure><img src="images/2026-12-12-phase-1-09-finish.png" alt="The car stopped on the dark floor with tiles bursting like confetti overhead, the tail in the distance and a big round ride-again button." loading="lazy" width="618" height="1290"><figcaption><b>The finish</b>Tile confetti, stars, a happy roar, then the big ride-again button.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>Why the boost works here and didn't in vroom</h2>
+    <p>In vroom, tapping holds the car near its normal speed and caps how far a tap can push past it: about 20% over. Any boost got pulled back down by his next tap, and toddlers never stop tapping.</p>
+    <p>Here the boost is its own timed mode. For 4 seconds it raises both the normal speed and the tap limit, then fades back over a second. A tap can only ever add speed, never take it away, so tapping can't cancel a boost. The automatic tests check both things on every run.</p>
+    <div class="bars">
+      <div class="row"><span>Normal rolling speed</span><div class="bar" style="width:43.9%;background:#6bc6ef">1×</div></div>
+      <div class="row"><span>Tapping hard (both games)</span><div class="bar" style="width:52.7%;background:var(--teal)">1.2×</div></div>
+      <div class="row"><span>Boost, hands off</span><div class="bar" style="width:83.4%;background:var(--orange)">1.9×</div></div>
+      <div class="row"><span>Boost while tapping</span><div class="bar" style="width:100%;background:var(--yellow)">2.3×</div></div>
+    </div>
+    <p class="note">Tapping adds to the boost; it never cancels it. In the tests a boost reaches 24.7 with hands off and about 29.6 with tapping, against a normal 13. It's back to normal within 5 seconds.</p>
+  </div>
+</section>
+
+<section>
+  <div class="in">
+    <h2>One decision: a ride is 25 to 40 seconds, not 60 to 90</h2>
+    <p>The plan said a ride would take 60 to 90 seconds. In the tests, a tapping toddler gets from mouth to tail in 25 to 40. Each ride already fits three gates, three walls and two boosts. Here are the ways to go:</p>
+    <div class="opts">
+      <div class="opt rec"><div><h3>Keep it short for now</h3><span class="tag">My pick</span></div><div><small>What he gets</small>Quick rides and the big ride-again button. The centipede, still to come, can be the long ride.</div><div><small>Cost</small>Nothing yet. We decide after you've watched him play: does he want another go right away, or does it end too soon?</div></div>
+      <div class="opt"><div><h3>A stegosaurus twice as long</h3></div><div><small>What he gets</small>About 60 seconds a ride, with four boosts instead of two.</div><div><small>Cost</small>Twice the tiles, so more work for the phone. That matters if the frame rate is already marginal.</div></div>
+      <div class="opt"><div><h3>Slower driving</h3></div><div><small>What he gets</small>A longer ride with the same tunnel.</div><div><small>Cost</small>Less zoom. Speed is most of the thrill.</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in two">
+    <div>
+      <h2>What I checked</h2>
+      <ul class="ok">
+        <li>The automatic tests pass. In 40 toddler-style rides the car never leaves the tunnel and the camera never pokes outside it. Every ride reaches the tail, with two boosts each.</li>
+        <li>Tapping during a boost never slows the car down.</li>
+        <li>Gates and walls alternate in the right order, and every third one brings a rainbow pad.</li>
+        <li>Four rides in a row through the real page, using the on-screen buttons: the walls stand again and the pips start empty every time. The restart button works mid-boost too.</li>
+        <li>The finished build (the version that will go on his phone) plays the same four rides, with no errors in the browser.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>What I couldn't</h2>
+      <ul class="no">
+        <li><b>Smoothness on his phone.</b> My test browser draws in software, not on a real phone. The scene is light (60 to 80 draw batches), but the riskiest part is the car's red and blue flashing lights shining on see-through tiles. The <code>?debug</code> frame rate will tell us.</li>
+        <li><b>The sounds.</b> The engine, chimes, clatter, whoosh and roar are synthesized stand-ins, and I haven't heard them. Please listen for anything harsh or too loud.</li>
+        <li><b>How tapping feels</b> under a toddler's hand, and whether he finds the side-taps.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="in two">
+    <div>
+      <h2>Rough edges, and when they're fixed</h2>
+      <ul>
+        <li>At the finish the creature is small in the background. The full finish, with a happy roar and a wiggle, is phase 3.</li>
+        <li>The head and jaw don't move yet. The roar, the mouth opening and the head lowering are the phase 3 intro.</li>
+        <li>The train and the pick-a-vehicle screen are phase 2, around 17 December.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Recordings, whenever you can</h2>
+      <p>Phone voice memos are fine. Drop them in <code>stego/recordings/</code>; they stay on this computer.</p>
+      <ul>
+        <li>4–6 short cheers for checkpoints ("Go Dylan!", "Woo-hoo!")</li>
+        <li>1–2 boost clips ("Go go go!", "Zoooom!")</li>
+        <li>2–3 roars, his or yours</li>
+        <li>1–2 finish cheers ("You did it!")</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="tiles"></div>
+<footer><div class="in">Game stills only. No family photos or reference pictures are on this page. Private to you.</div></footer>
+</body>
+</html>
