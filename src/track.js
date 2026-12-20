@@ -131,10 +131,19 @@ const smooth = (a, b, x) => {
 // the ones above it and the track never runs into itself (smoke-tested).
 export const SKULL_K = 1.45; // the skull is a size up from the body (stego.js uses this too)
 
+// How much track the head covers, from the mouth back to where the neck's
+// A-frame takes over (its first ring sits just inside the back of the skull).
+// The small head is a 2-tile box; the big one (two tiles a wall and up) is a
+// skull `across + 1` tiles long, so it grows with the tunnel.
+export function skullLength(st) {
+  const N = st.across ?? 1;
+  return N === 1 ? 2 * st.tile * SKULL_K : (N + 2) * st.tile - 0.4;
+}
+
 export function stegoTrack(cfg) {
   const st = cfg.stego;
   const marks = { start: 0, mouth: 14 };
-  marks.climb = marks.mouth + 2 * st.tile * SKULL_K + st.neck; // the back starts to rise
+  marks.climb = marks.mouth + skullLength(st) + st.neck;        // the back starts to rise
   marks.hips = marks.climb + st.climb;                          // the top
   marks.coilStart = marks.hips + st.tailBase;                   // the tail starts to curl
   const R0 = st.coilTight, R1 = st.coilLoose, rin = st.curlIn, rout = st.curlOut;
@@ -153,7 +162,7 @@ export function stegoTrack(cfg) {
   // the neck swings the body off to one side as it starts to climb, so from
   // the pick screen the arched back and its plates rise BESIDE the head
   // instead of hiding straight behind it (sin² spread: turns neckTurn in all)
-  const n0 = marks.mouth + 2 * st.tile * SKULL_K, n1 = marks.climb + 50;
+  const n0 = marks.mouth + skullLength(st), n1 = marks.climb + 50;
   const neckK = (THREE.MathUtils.degToRad(st.neckTurn) * 2) / (n1 - n0);
   const curvature = (s) => {
     if (s > n0 && s < n1) return neckK * Math.sin((Math.PI * (s - n0)) / (n1 - n0)) ** 2;
@@ -166,8 +175,9 @@ export function stegoTrack(cfg) {
   // dropping steepest early in the first loop (a roller-coaster first drop,
   // which also puts plenty of air between that loop and the tail above it)
   // and easing gently onto the ground as the tail uncurls.
-  // (1−u)^5·(1+5u) is flat at both ends and steepest a fifth of the way down.
-  const P = st.height;
+  // (1−u)^k·(1+k·u) is flat at both ends and steepest 1/k of the way down
+  // (k = stego.firstDrop: bigger drops harder at the start of the coil).
+  const P = st.height, K = st.firstDrop ?? 5;
   const down = marks.coilEnd - marks.hips;
   const elevation = (s) => {
     // the climb rises quickly off the neck to the shoulders, then keeps on
@@ -177,7 +187,7 @@ export function stegoTrack(cfg) {
       return P * (1 - (1 - u) ** 2.5 * (1 + 2.5 * u));
     }
     const u = Math.min(1, (s - marks.hips) / down);
-    return P * (1 - u) ** 5 * (1 + 5 * u);
+    return P * (1 - u) ** K * (1 + K * u);
   };
   return new Track({ length: marks.end, curvature, elevation, marks });
 }

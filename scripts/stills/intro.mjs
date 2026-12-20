@@ -69,9 +69,9 @@ if (only === 'all' || only === 'intro') {
   await shot('i08-lowering');
   await toIntroT(T.end - 0.02);
   await shot('i09-down');
-  const pose = await page.evaluate(() => { const g = window.__game; g.advance(0.1); return [g.state, g.stego.hinge.rotation.x, g.stego.jaw.rotation.x, g.scene.fog.near, g.scene.fog.far]; });
+  const pose = await page.evaluate(() => { const g = window.__game; g.advance(0.1); return [g.state, g.stego.hinge.rotation.x, g.stego.jaw.rotation.x - g.stego.jawOpen, g.scene.fog.near, g.scene.fog.far]; });
   check('after the intro: the swoop, head flat down, mouth wide, ride fog', pose[0] === 'swoop' && Math.abs(pose[1]) < 1e-9 &&
-    Math.abs(pose[2] - 4 * Math.PI / 180) < 1e-9 && pose[3] === 60 && pose[4] === 420, JSON.stringify(pose));
+    Math.abs(pose[2]) < 1e-9 && pose[3] === 60 && pose[4] === 420, JSON.stringify(pose));
   await adv(0.5);
   await shot('i10-swoop');
   await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'ready' && n++ < 600) g.advance(1 / 60, { render: false }); g.render(); });
@@ -94,9 +94,9 @@ if (only === 'all' || only === 'skip') {
   await page.evaluate(() => document.getElementById('picked').style.setProperty('display', 'none'));
   await page.evaluate(() => window.__game.tap());
   await adv(1 / 60);
-  const st = await page.evaluate(() => { const g = window.__game; return [g.state, g.stego.hinge.rotation.x, g.stego.jaw.rotation.x, g.stego.waving, g.rider.speed]; });
+  const st = await page.evaluate(() => { const g = window.__game; return [g.state, g.stego.hinge.rotation.x, g.stego.jaw.rotation.x - g.stego.jawOpen, g.stego.waving, g.rider.speed]; });
   check('a tap mid-roar skips to the swoop, head down, mouth open, the rainbow stopped, the car still',
-    st[0] === 'swoop' && st[1] === 0 && Math.abs(st[2] - 4 * Math.PI / 180) < 1e-9 && st[3] === false && st[4] === 0, JSON.stringify(st));
+    st[0] === 'swoop' && st[1] === 0 && Math.abs(st[2]) < 1e-9 && st[3] === false && st[4] === 0, JSON.stringify(st));
   await adv(0.3);
   await shot('s01-skipped-swooping');
   await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'ready' && n++ < 600) g.advance(1 / 60, { render: false }); g.render(); });

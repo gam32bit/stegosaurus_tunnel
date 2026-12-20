@@ -7,6 +7,28 @@ browser, with its stills in `images/`.
 **These stay private.** No family photos or reference pictures are embedded;
 the stills are all from the game.
 
+- **[More detail, and three sizes to try](2026-12-19-more-detail-three-sizes.html)** — 19 December 2026  
+  Source artifact: <https://claude.ai/artifact/BCrSWTY3NXwWxiabo9Ei5X> (private)  
+  Broad pointed plates of triangles, a longer head with a snout and nostrils,
+  thicker legs, and the `?size=` switch: big, bigger (three tiles a wall, two
+  tail loops) and biggest (three loops, a 36 m back, a 38–40 s ride). Asks for
+  phone frame rates at each size and which should be the default.  
+  *Game stills only.*
+
+- **[The big stegosaurus](2026-12-19-the-big-stegosaurus.html)** — 19 December 2026  
+  Source artifact: <https://claude.ai/artifact/114EgYJNCxZXb1xyZcJgy8> (private)  
+  Two tiles to each tunnel wall, a new head with eyes on a forehead and a
+  toothless beak, rainbow colors back. Asked diamond vs flat eyes and three
+  vs two and a half tail loops (both still unanswered).  
+  *Game stills only.*
+
+- **[Built from real tiles](2026-12-19-built-from-real-tiles.html)** — 19 December 2026  
+  Source artifact: <https://claude.ai/artifact/Qnk89uk2wK9gJn4TP25qT4> (private)  
+  Every piece a real tile at its real size: plates stacked from triangles and
+  squares, eyes and teeth made of tiles. Joseph's verdict: better, but the
+  face didn't read as a face, and he preferred the rainbow to the green.  
+  *Game stills only.*
+
 - **[Phase 3: the creature comes alive](2026-12-12-phase-3-the-creature-comes-alive.html)** — 12 December 2026  
   Source artifact: <https://claude.ai/artifact/FXxnJ4oH4qymn5GowLhh5u> (private)  
   The intro (waiting head-up, the camera flies up, the roar and rainbow, the

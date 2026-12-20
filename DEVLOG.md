@@ -1,22 +1,22 @@
 # Devlog
 
 ## Now
-_Updated 2026-12-12_
+_Updated 2026-12-20_
 
-- **Works:** pick the car or the train, and the stegosaurus comes alive: the
-  camera flies up, it roars, a rainbow runs down its body, and it lowers its
-  head to let him in (a tap skips it). The ride is as before. At the finish
-  the tail wags, tile confetti pops and it gives a happy roar. All tests pass.
-  Review page: https://claude.ai/artifact/FXxnJ4oH4qymn5GowLhh5u (private).
-- **Not yet tried on the phone:** the intro, the finish, and the climb and
-  coil from earlier today. Frame rate during the roar (`?debug`), how every
-  sound actually sounds, and the tail wag in motion. `npm run sounds` has
-  only been run on made-up test tones, never real voices.
-- **Waiting on Joseph:** is the intro magical or too long; should ride again
-  replay it; should taps be ignored until the head starts down after a pick.
-- **Next:** his phone check and those calls, then his voice memos into
-  `recordings/` → `npm run sounds` (show him the `public/sounds/` file list
-  before staging; family voices). Then phase 4, the centipede.
+- **Works:** the stegosaurus is built only from real, full-size tiles, in the
+  rainbow colors of the real build. The default size ("big", two tiles to each
+  tunnel wall) has broad pointed plates, a long head with eyes, a beak and
+  nostrils, and thick legs: 2,017 tiles. Add `?size=bigger` or `?size=biggest`
+  to the address to try three tiles to a wall. Tests pass at every size.
+  Review page: https://claude.ai/artifact/BCrSWTY3NXwWxiabo9Ei5X (private).
+- **Not yet tried on the phone:** today's detail at big (1,887 tiles ran
+  smoothly; this is 2,017), and bigger (2,446) and biggest (3,663) at all.
+- **Waiting on Joseph:** which size is the default; whether the head reads as
+  a head from the side; diamond or flat eyes at big; whether he wants the
+  two-and-a-half-loop tail back at big (it was dropped from the sizes).
+- **Next:** his phone fps at each size and those calls. Then whether gates
+  and walls should be full-size tiles too (asked twice, no answer yet), his
+  voice memos, then phase 4, the centipede.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
@@ -132,3 +132,28 @@ dropped when a cheer was still talking, and a quick ride again left "you did
 it!" holding the voice, so the next intro roared in silence (`sfx.quiet()` on
 restart). `npm run sounds` drops takes that are only background hiss, which it
 otherwise boosted by 48 dB into a burst of noise.
+
+## 2026-12-19 — real tiles, then bigger
+Joseph asked for the creature to be built only from real tiles: nothing
+stretched, the plates stacked from small tiles, and the eyes and teeth made
+of tiles instead of googly eyes. A Tiler that only takes positions in tile
+units, never sizes, made stretching impossible, and smoke checks every tile.
+At one tile to a wall a real-tile face was too coarse to read, and Joseph
+asked for bigger, so `across` makes the tunnel N tiles a wall. He chose the
+rainbow over a realistic green because it looks like what he built with
+Dylan. A face reads only where the eyes stand out against the dark sky: a
+white tile in front of colored see-through tiles washes out. That's why the
+eyes stand up over the forehead, and why at three tiles they're hexagons
+peeking over the roof. Square four-tile eyes and eyes set into the forehead
+both disappeared, and an 8 m mouth let the raised beak hide the forehead from
+the low pick camera, so the mouth stays one tile high at every size. A wider
+tunnel needs the tail's loops further apart and further below each other.
+At three tiles that forces a choice between two loops (a shorter ride) and a
+back raised to 36 m (a ride a third longer), so each size carries its own
+coil, leg and gate numbers, and `?size=` lets him compare on the phone. The
+gates had been fixed distances along the track; at biggest the first boost
+would have fired halfway up the climb, hence per-size checkpoints. A shader
+compiled the first time a boost pad came into view, a possible mid-ride
+stutter, so main.js now compiles everything at load. 1,111 and then 1,887
+tiles ran smoothly on his phone; nothing bigger has been tried there.
+

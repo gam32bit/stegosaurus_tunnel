@@ -94,7 +94,10 @@ export class PickScreen {
     });
     this.onDrop = null; // set by the game: the trap door opens (for a sound)
     this.camPos = new THREE.Vector3();
-    this.camLook = track.toWorld(1.2, 0, 2.1); // aimed a little high: the vehicles sit low, near his thumbs
+    // aimed a little high: the vehicles sit low, near his thumbs. The biggest
+    // heads (three tiles a wall) tower higher, so it tips up more to keep the
+    // eyes in view, the vehicles a little lower still
+    this.camLook = track.toWorld(1.2, 0, 2.1 + 2.2 * Math.max(0, (cfg.stego.across ?? 1) - 2));
     this.chosen = null;
   }
 

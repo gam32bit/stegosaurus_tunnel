@@ -30,7 +30,7 @@ for (const view of views) {
     const g = window.__game, THREE = g.THREE;
     // the creature's extent, from its tiles
     const box = new THREE.Box3();
-    for (const set of [g.stego.sq, g.stego.tri]) { set.mesh.computeBoundingBox(); box.union(set.mesh.boundingBox); }
+    for (const set of g.stego.sets) { set.mesh.computeBoundingBox(); box.union(set.mesh.boundingBox); }
     const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
     // its long axis: from the mouth toward the hips (or the box's far end)
     const m = g.track.marks;

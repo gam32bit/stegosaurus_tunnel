@@ -15,7 +15,7 @@ await page.waitForFunction(() => window.__game);
 const info = (label) => page.evaluate((label) => { const g = window.__game; g.render(); const i = g.renderer.info; return `${label}: ${i.render.calls} draws, ${i.programs.length} shader programs so far`; }, label);
 await page.evaluate(() => window.__game.advance(0.5));
 console.log(await info('pick screen'));
-console.log('tiles in the creature:', await page.evaluate(() => { const g = window.__game; return g.stego.sq.tiles.length + g.stego.tri.tiles.length; }));
+console.log('tiles in the creature:', await page.evaluate(() => { const g = window.__game; return g.stego.sets.reduce((n, s) => n + s.tiles.length, 0); }));
 const cpu = (label) => page.evaluate((label) => { const g = window.__game; const t0 = performance.now(); g.advance(2, { render: false }); return `${label}: game logic ${((performance.now() - t0) / 120).toFixed(2)} ms per frame`; }, label);
 for (const v of ['train', 'car']) {
   // the intro's wide view, with the whole creature and its plates on screen,

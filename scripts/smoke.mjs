@@ -5,7 +5,8 @@
 import { CFG } from '../src/config.js';
 import { stegoTrack } from '../src/track.js';
 import * as THREE from 'three';
-import { stegoShape, stegoPlan } from '../src/creatures/stego.js';
+import { stegoShape, stegoPlan, layoutStego, poseHead } from '../src/creatures/stego.js';
+import { SHAPES } from '../src/tiles.js';
 import { Rider, laneLimit } from '../src/rider.js';
 import { CAR_PROFILE, CAR_HALF_LEN } from '../src/vehicles/car.js';
 import { TRAIN_PROFILE, TRAIN_HALF_LEN } from '../src/vehicles/train.js';
@@ -75,6 +76,48 @@ check('marks in order', m.start < m.mouth && m.mouth < m.bodyEnd && m.bodyEnd < 
   console.log(`      the ride: climbs to ${track.elevation(m.hips).toFixed(0)} m at the hips, then ${CFG.stego.tailLoops} loops down the tail; finish at ${m.finish.toFixed(0)} m`);
 }
 
+// ---- the creature is built from real tiles -----------------------------------
+// Every tile in it must be one of the set's five pieces at exactly its real
+// size: no stretching, no shrinking, no squashing, and nothing that isn't a
+// tile (the old eyes were spheres, the nostrils circles).
+{
+  const L = layoutStego(track, CFG);
+  const T = CFG.stego.tile;
+  const c0 = new THREE.Vector3(), c1 = new THREE.Vector3(), c2 = new THREE.Vector3();
+  let bad = [], count = 0;
+  const kinds = {};
+  for (const [name, set] of Object.entries(L.sets)) {
+    kinds[name] = set.tiles.length;
+    for (const t of set.tiles) {
+      count++;
+      t.local.extractBasis(c0, c1, c2);
+      const off = Math.max(Math.abs(c0.length() - T), Math.abs(c1.length() - T), Math.abs(c2.length() - 1), Math.abs(c0.dot(c1)) / T);
+      let nodeScale = 0;
+      for (let o = t.node; o; o = o.parent) nodeScale = Math.max(nodeScale, Math.abs(o.scale.x - 1), Math.abs(o.scale.y - 1), Math.abs(o.scale.z - 1));
+      if (off > 1e-6 || nodeScale > 1e-9) bad.push(`${name} at s=${t.s.toFixed(0)}: ${(c0.length() / T).toFixed(2)}×${(c1.length() / T).toFixed(2)}`);
+    }
+  }
+  check('every creature tile is a real tile at its real size', bad.length === 0,
+    bad.length ? `${bad.length} wrong, e.g. ${bad.slice(0, 3).join('; ')}` : `${count} tiles: ${Object.entries(kinds).map(([k, v]) => `${v} ${k}`).join(', ')}`);
+  let other = 0;
+  L.root.traverse((o) => { if (o.isMesh) other++; });
+  check('…and nothing in it is anything but tiles', other === 0, `${other} other shapes`);
+  // where the tunnel bends, its tiles aren't stretched to close the outside
+  // of the bend: like the real ones, they fan out and leave a sliver there
+  let sliver = 0;
+  const P = new THREE.Vector3(), Q = new THREE.Vector3();
+  for (const g of L.segs) {
+    const next = L.segs[g.i + 1];
+    if (!next) break;
+    for (const side of [1, -1]) {
+      g.nd.localToWorld(P.set(side * shape.b, 0, T / 2));
+      next.nd.localToWorld(Q.set(side * shape.b, 0, -T / 2));
+      sliver = Math.max(sliver, P.distanceTo(Q));
+    }
+  }
+  console.log(`      widest sliver where the tunnel's tiles fan out round a bend: ${sliver.toFixed(2)} m (a tile is ${T} m)`);
+}
+
 // ---- the creature never runs into itself -----------------------------------
 {
   const plan = stegoPlan(track, CFG);
@@ -83,29 +126,76 @@ check('marks in order', m.start < m.mouth && m.mouth < m.bodyEnd && m.bodyEnd < 
   let worstTrack = Infinity, at = '';
   for (let s1 = 0; s1 < m.end; s1 += 1.5) for (let s2 = s1 + 40; s2 < m.end; s2 += 1.5) {
     track.toWorld(s1, 0, 0, a); track.toWorld(s2, 0, 0, b);
-    if (Math.hypot(a.x - b.x, a.z - b.z) >= 2 * shape.b + 1.5) continue;
-    const [lo, slo, hi] = a.y < b.y ? [a, s1, b] : [b, s2, a];
-    const gap = hi.y - plan.belly(slo === s1 ? s2 : s1) - (lo.y + tall(slo));
+    const [lo, slo, hi, shi] = a.y < b.y ? [a, s1, b, s2] : [b, s2, a, s1];
+    // near enough sideways to matter: the upper one's body (as wide as its
+    // belly) over the lower one's tunnel and its outward-leaning plates
+    if (Math.hypot(a.x - b.x, a.z - b.z) >= plan.bellyHalf(shi) + shape.b + Math.sin(0.2) * plan.plate(slo) + 1) continue;
+    const gap = hi.y - plan.belly(shi) - (lo.y + tall(slo));
     if (gap < worstTrack) { worstTrack = gap; at = `${s1.toFixed(0)} over/under ${s2.toFixed(0)}`; }
   }
   check('where the tail crosses under itself, there is air between', worstTrack > 0,
     worstTrack === Infinity ? 'no crossings' : `tightest ${worstTrack.toFixed(1)} m (at ${at})`);
   let worstLeg = Infinity, legAt = '';
+  const legR = Math.hypot(plan.legWide, plan.legLong) / 2; // the leg's footprint, corner to middle
   for (const L of plan.legs) {
-    const foot = track.toWorld(L.s, L.side * (shape.b + L.w / 2 - 0.9), 0); foot.y = 0;
+    const foot = track.toWorld(L.s, L.side * L.x, 0); foot.y = 0;
     for (let s = 0; s < m.end; s += 1) {
       if (Math.abs(s - L.s) < 25) continue; // its own stretch of back, which it holds up
       track.toWorld(s, 0, 0, a);
       if (a.y - plan.belly(s) > L.top) continue; // passes over the leg's top, belly and all
       // the plates lean outward a little; they only matter if they reach down
       // past the top of the leg
-      const reach = shape.b + (a.y + shape.H < L.top ? Math.sin(0.2) * plan.plate(s) + 0.3 : 0);
-      const gap = Math.hypot(a.x - foot.x, a.z - foot.z) - (L.w * 0.71 + reach);
+      const reach = plan.bellyHalf(s) + (a.y + shape.H < L.top ? Math.sin(0.2) * plan.plate(s) + 0.3 : 0);
+      const gap = Math.hypot(a.x - foot.x, a.z - foot.z) - (legR + reach);
       if (gap < worstLeg) { worstLeg = gap; legAt = `leg at ${L.s.toFixed(0)} vs track at ${s}`; }
     }
   }
   check('no leg stands in the way of the track', worstLeg > 1, `closest ${worstLeg.toFixed(1)} m (${legAt})`);
 }
+
+// How high the head reaches, from its tiles, reared as far as it ever rears
+// with its mouth wide open (the intro camera must keep clear of it).
+let headTop = 0;
+{
+  const L = layoutStego(track, CFG);
+  poseHead(L, { lift: CFG.intro.roarUp, mouth: 1 });
+  L.root.updateMatrixWorld(true);
+  const W = new THREE.Matrix4(), p = new THREE.Vector3();
+  const under = (o) => { for (; o; o = o.parent) if (o === L.head) return true; return false; };
+  for (const [name, set] of Object.entries(L.sets))
+    for (const t of set.tiles) {
+      if (!under(t.node)) continue;
+      W.multiplyMatrices(t.node.matrixWorld, t.local);
+      for (const [x, y] of SHAPES[name].pts) headTop = Math.max(headTop, p.set(x, y, 0).applyMatrix4(W).y);
+    }
+  console.log(`      the head reaches ${headTop.toFixed(1)} m up, reared ${CFG.intro.roarUp}° with its mouth wide open`);
+}
+// how close a point comes to any of the head's tiles, with the head posed
+const headClear = (() => {
+  const L = layoutStego(track, CFG);
+  const under = (o) => { for (; o; o = o.parent) if (o === L.head) return true; return false; };
+  const tiles = [];
+  for (const [name, set] of Object.entries(L.sets))
+    for (const t of set.tiles) if (under(t.node)) tiles.push({ t, pts: SHAPES[name].pts });
+  const W = new THREE.Matrix4(), tri = new THREE.Triangle(), q = new THREE.Vector3();
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  return (pose, P) => {
+    poseHead(L, pose);
+    L.head.updateMatrixWorld(true);
+    let d = Infinity;
+    for (const { t, pts } of tiles) {
+      W.multiplyMatrices(t.node.matrixWorld, t.local);
+      for (let i = 1; i < pts.length - 1; i++) { // the shape as a fan of triangles
+        v[0].set(pts[0][0], pts[0][1], 0).applyMatrix4(W);
+        v[1].set(pts[i][0], pts[i][1], 0).applyMatrix4(W);
+        v[2].set(pts[i + 1][0], pts[i + 1][1], 0).applyMatrix4(W);
+        tri.set(v[0], v[1], v[2]).closestPointToPoint(P, q);
+        d = Math.min(d, q.distanceTo(P));
+      }
+    }
+    return d;
+  };
+})();
 
 // ---- the camera can always see the vehicle ------------------------------------
 // The chase camera rides a few meters behind, inside the tunnel. On the coil,
@@ -339,9 +429,11 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
         Q.copy(P);
         // clearance: from the tunnel's spine and its plates (straight up from the
         // ridge), and from the head (the skull, raised as high as it rears)
-        for (let s = m.mouth - 6; s <= m.bodyEnd; s += 1.5) {
-          const head = s < m.mouth + 12;
-          const top = head ? 13 : shape.H + plan2.plate(s);
+        // the head: its real tiles, posed the way the intro holds it at t
+        const hd = headClear(plan.head(t), P);
+        if (hd < clear) { clear = hd; where = `the head at ${t.toFixed(2)} s`; }
+        for (let s = m.mouth + 12; s <= m.bodyEnd; s += 1.5) {
+          const top = shape.H + plan2.plate(s);
           track.toWorld(s, 0, 0, c);
           const dy = P.y - c.y, flat = Math.hypot(P.x - c.x, P.z - c.z);
           const d = dy > top ? Math.hypot(flat, dy - top) : dy < 0 ? Math.hypot(flat, dy) : flat;

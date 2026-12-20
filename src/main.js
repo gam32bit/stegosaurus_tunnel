@@ -530,6 +530,11 @@ window.__game = {
   render() { renderer.render(scene, camera); },
 };
 
+// Build every shader program now, while the page loads, so nothing has to be
+// built mid-ride (a visible stutter on the phone): things out of view at the
+// start, like the boost pads up the back, would otherwise wait until first seen.
+renderer.compile(scene, camera);
+
 const clock = new THREE.Clock();
 // ?freeze: no clock at all — a test script drives the game with advance()
 if (!params.has('freeze')) renderer.setAnimationLoop(() => {

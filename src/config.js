@@ -1,5 +1,6 @@
 // All feel-tuning lives here. Units are "game meters" and seconds. For scale:
-// the blue car is 1.7 long, one magnet tile is 4 across, the tunnel is ~3.4 tall.
+// the blue car is 1.7 long, one magnet tile is 4 across, the tunnel is 6.8 tall
+// (at size 'big').
 export const CFG = {
   // ---- driving (same rules as vroom: tap = push, hold = cruise, let go = coast)
   // Phase 2 sped everything up ×1.6 (cruise was 13, so fast tapping read ~15;
@@ -57,6 +58,7 @@ export const CFG = {
     // three climb the back, so the first boost blasts over the top and down
     // into the coil; the last three spiral down the tail, so the second boost
     // shoots him out of the uncurling tip to the finish)
+    // (the sizes bigger and biggest, below, move them to fit their own shape)
     checkpoints: [46, 84, 122, 300, 450, 600],
     padLead: 36,
     wallHitSpeed: 0,        // walls burst at any speed (he can't miss or fail)
@@ -66,23 +68,87 @@ export const CFG = {
   // ---- the stegosaurus, and the ride through it (track.js draws the line)
   stego: {
     tile: 4,                // magnet-tile size
+
+    // HOW BIG. Each size makes every wall of the tunnel (and its floor) `across`
+    // tiles, and sets the numbers that have to change with it: a bigger tunnel
+    // needs the tail's loops further apart, and a higher back, so they don't
+    // touch (the smoke test checks). To try another size on the phone without
+    // changing this, add ?size=bigger (or small, big, biggest) to the address.
+    size: 'big',
+    sizes: {
+      // small: tunnel 4.2 m wide × 3.4 tall, a box head; ~1,100 tiles, a 26 s ride
+      small: { across: 1, height: 24, climb: 165, tailLoops: 3, coilTight: 16, coilLoose: 36, firstDrop: 5, backLegs: 0.82, plates: 19 },
+      // big: 8.5 × 6.8, a long head with a beak; ~2,000 tiles, a 29 s ride
+      big: { across: 2, height: 24, climb: 165, tailLoops: 3, coilTight: 16, coilLoose: 52, firstDrop: 8, backLegs: 0.74, plates: 25 },
+      // bigger: 12.7 × 10.2, but the tail only fits two loops; ~2,400 tiles, a 25 s ride
+      bigger: { across: 3, height: 24, climb: 165, tailLoops: 2, coilTight: 22, coilLoose: 56, firstDrop: 8, backLegs: 0.74, plates: 29,
+        checkpoints: [50, 88, 126, 289, 410, 531] },
+      // biggest: as bigger, with three loops: the back has to rise half as high
+      // again to fit them; ~3,600 tiles, a 39 s ride
+      biggest: { across: 3, height: 36, climb: 240, tailLoops: 3, coilTight: 20, coilLoose: 68, firstDrop: 8, backLegs: 0.74, plates: 29,
+        checkpoints: [54, 128, 201, 400, 621, 842] },
+    },
+    // what those numbers mean:
+    //   across     how many tiles make each wall of the tunnel, and its floor
+    //   height     how high the back rises at the hips (m): the top of the ride
+    //   climb      how long the climb up the back is, to the hips (m)
+    //   tailLoops  how many times round the coiled tail goes
+    //   coilTight  turn radius at the top of the coil (smaller = tighter spin)
+    //   coilLoose  turn radius at the bottom, just before it uncurls (at least a
+    //              tunnel's width + 2 m wider per loop than coilTight, so the loops
+    //              don't touch)
+    //   firstDrop  how hard the tail drops at the start of the coil (5 = gentle;
+    //              bigger drops more in the first loop, so it passes well under the
+    //              hips, and less after)
+    //   backLegs   where the back legs stand, from the bottom of the climb (0) to
+    //              the hips (1), clear of the coil's widest loop
+    //   checkpoints  (if given) where the gates and walls go instead of course's:
+    //              each boost pad still lands as far before the top of the back,
+    //              and before the tail uncurls, as at big
+    //   plates     the tallest plate wanted over the hips (m): the biggest that fits
+    //              is used. Up to big: triangle 3.5 · diamond 6.9 · hexagon 10.4 ·
+    //              tall hexagon 14.4 · hexagon with a large square 18.4 · …and a
+    //              spire on top 22.7. From big up they're broader: 3 tiles across
+    //              17.3 · with a row of squares 21.3 · 4 across 24.2 · with squares 28.2
     lean: 58,               // how steep the A-frame walls stand (degrees from floor)
     breathe: 0.025,         // how much the body swells while breathing
     neck: 8,                // flat stretch behind the head before the back starts to rise
     neckTurn: -28,          // the body swings off this many degrees (− = to the right) as it
                             // climbs, so the pick screen sees the back rising beside the head
-    climb: 165,             // how long the climb up the back is, to the hips (m)
-    height: 24,             // how high the back rises at the hips (m) — the top of the ride
     tailBase: 22,           // a short run along the top before the tail starts to curl
-    tailLoops: 3,           // how many times round the coiled tail goes
-    coilTight: 16,          // turn radius at the top of the coil (smaller = tighter spin)
-    coilLoose: 36,          // turn radius at the bottom, just before it uncurls (keep it at
-                            // least ~6.5 m wider per loop than coilTight, so loops don't touch)
     curlIn: 25,             // how gently the tail starts to curl (m)
     curlOut: 30,            // how gently it uncurls at the bottom (m)
     tailTip: 25,            // the straight tip of the tail at the very end (m)
-    plates: 20,             // how tall the biggest back plates are, over the hips (m)
-    belly: 11,              // how deep the belly hangs below the tunnel floor (m)
+
+    // What it's built from. Every piece is a real tile at its real size (one
+    // edge = `tile`), so these choose WHICH tiles go where, never how big.
+    // The plates grow from one triangle at the neck to the biggest over the
+    // hips (how tall: `plates`, set by the size above), then shrink down the tail.
+    plateFade: 32,          // down the tail they shrink by about 2/3 every this many meters…
+    platesStop: 18,         // …and stop this far before the tip, leaving the spikes on their own
+    plateGapSmall: 4,       // meters from one plate to the next (other side) while they're one tile wide
+    plateGapBig: 9,         // …and once they're hexagons, two tiles wide (wider plates, further)
+    belly: 15,              // how deep the body hangs below the tunnel at most (m); it steps down
+                            // a row of tiles at a time (at size big: 3.4 · 6.8 · 10.8 · 14.8)
+    frontLegs: 0.4,         // where the front legs stand, from the bottom of the climb (0) to the hips (1)
+                            // (the back legs: set by the size above)
+    legRoomFront: 5.5,      // the body's underside stays this high off the ground at the front legs…
+    legRoomBack: 8.5,       // …and at the back legs, so the legs show (back legs longer)
+    legAcross: 1,           // how thick each leg is, in tiles: across the body (times `across`)…
+    legAlong: 3,            // …and along it (so from the side they look massive)
+    spikeSplay: 40,         // how far the tail spikes lean out from straight up (degrees)
+    bigEyes: 'diamond',     // the big head's eyes: 'flat' = set into the forehead, a white
+                            // corner triangle over a deep-blue one, wrapping round onto the
+                            // sides; 'diamond' = squares on their points standing up off it
+    // the small head's eyes (size small):
+    eyeApart: 2.6,          // how far each eye stands from the middle of the head (m)
+    eyeBack: 1.6,           // how far back from the front of the upper jaw the eyes stand (m)
+    eyeTurn: 30,            // how far each eye turns outward (degrees; 0 = both face straight ahead)
+    // colors, by name: yellow orange red pink purple blue teal sky white green mint deep
+    // (the floor and the big head use every color of the set)
+    bodyColors: ['blue', 'teal', 'sky', 'purple'],     // the tunnel walls, flanks and legs
+    bellyColors: ['blue', 'teal', 'sky', 'purple'],    // the underside
+    plateColors: ['yellow', 'orange', 'red', 'pink'],  // the plates
   },
 
   // ---- chase camera, kept INSIDE the tunnel
@@ -174,3 +240,14 @@ export const CFG = {
     voiceAfter: 1.2,        // the "you did it!" clip waits this long after the happy roar starts
   },
 };
+
+// Apply the chosen size: its numbers join the rest of stego's. On the phone,
+// ?size=… in the address picks another, just for that visit.
+{
+  const st = CFG.stego;
+  const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('size') : null;
+  st.size = asked && st.sizes[asked] ? asked : st.size;
+  const { checkpoints, ...rest } = st.sizes[st.size];
+  Object.assign(st, rest);
+  if (checkpoints) CFG.course.checkpoints = checkpoints;
+}

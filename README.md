@@ -26,6 +26,9 @@ let him in); a tap skips that. Extras while `npm run dev` is running:
 - `?v=car` or `?v=train`: skip the pick screen and the intro
 - `?nointro`: ride again goes straight to the start line
 - `?debug`: frame rate and speed in the corner
+- `?size=small`, `big`, `bigger` or `biggest`: try the stegosaurus at another
+  size for that visit (1, 2 or 3 tiles to each tunnel wall; the default is set
+  by `size` in `src/config.js`). Combine with others: `?size=bigger&debug`
 
 All the feel numbers (speed, taps, boost, steering, camera, sounds, the intro's
 timings) are in `src/config.js`, with a plain-language comment on each.

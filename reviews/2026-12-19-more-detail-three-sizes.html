@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stego: more detail, and three sizes to try</title>
+<meta name="claude:search" content="A progress review for a toddler tunnel-racing game through a stegosaurus made of see-through magnetic tiles. Broad pointed plates, a longer head with a snout and nostrils, thicker legs with toes, and a size switch in the web address to try the creature three tiles to a wall on a phone. Stills of each size, ride times and tile counts, and phone check steps.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0f17;--band:#151826;--ink:#eef0f8;--dim:#a9aec4;--yellow:#f7c531;--blue:#3b6ee0;--pink:#f27aaa;--teal:#1eb3a4;--orange:#f2871c;--purple:#9a5cd8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(34px,6vw,52px)}
+h2{font-size:clamp(26px,4vw,36px)}
+h3{font-size:20px;margin-bottom:.3em}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--yellow)}
+code{font-size:.92em;background:#ffffff14;padding:.1em .35em;border-radius:5px;overflow-wrap:anywhere}
+section{padding:56px 20px}
+.in{max-width:1180px;margin:0 auto}
+.tiles{height:14px;background:linear-gradient(90deg,var(--yellow) 0 12.5%,var(--orange) 0 25%,#e5412c 0 37.5%,var(--pink) 0 50%,var(--purple) 0 62.5%,var(--blue) 0 75%,var(--teal) 0 87.5%,#6bc6ef 0)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:48px;align-items:center}
+.hero .sub{color:var(--dim);font-size:15px;margin-bottom:14px}
+.lead{font-size:19px}
+.ask{background:var(--yellow);color:#17140a;border-radius:14px;padding:18px 22px;margin-top:22px}
+.ask p{margin:0}
+.ask b{font-family:Fredoka,sans-serif;font-weight:600;font-size:19px}
+.phone{justify-self:center;width:min(330px,100%);border:10px solid #23273a;border-radius:34px;overflow:hidden;background:#000;box-shadow:0 30px 80px #3b6ee055}
+.phone img{display:block;width:100%;height:auto}
+.blue{background:var(--blue);color:#fff}
+.blue code{background:#ffffff26}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px}
+ol,ul{margin:0;padding-left:1.3em}
+li{margin:0 0 .55em}
+.blue li::marker{color:var(--yellow);font-weight:700}
+.note{font-size:15px;opacity:.9}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px;margin-top:26px}
+figure{margin:0}
+figure img{display:block;width:100%;height:auto;border-radius:14px;border:2px solid #ffffff1a}
+figcaption{font-size:15px;line-height:1.4;margin-top:8px;color:var(--dim)}
+figcaption b{display:block;color:var(--ink);font-family:Fredoka,sans-serif;font-weight:500;font-size:17px}
+.band{background:var(--band)}
+.bars{margin:24px 0 8px;max-width:760px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:14px;align-items:center;margin-bottom:12px}
+.row span{font-size:15px}
+.bar{height:34px;border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding:0 10px;font-weight:700;font-size:15px;color:#111}
+.opts{display:grid;gap:14px;margin-top:22px}
+.opt{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) minmax(0,1fr);gap:18px;padding:16px 18px;border-radius:12px;background:#ffffff0d}
+.opt.rec{background:#f7c53124;outline:2px solid var(--yellow)}
+.opt h3{margin:0}
+.opt small{display:block;color:var(--dim);font-size:13px;margin-bottom:2px}
+.tag{display:inline-block;background:var(--yellow);color:#17140a;font-size:13px;font-weight:700;border-radius:20px;padding:1px 10px;margin-top:6px}
+.ok li::marker{content:"✓  ";color:var(--teal)}
+.no li::marker{content:"?  ";color:var(--pink);font-weight:700}
+footer{padding:28px 20px 48px;color:var(--dim);font-size:14px}
+@media(max-width:760px){
+  .hero .in,.two{grid-template-columns:minmax(0,1fr)}
+  .opt{grid-template-columns:minmax(0,1fr);gap:6px}
+  .row{grid-template-columns:minmax(0,1fr);gap:4px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  section{padding:40px 16px}
+}
+
+.check{background:#ffffff12;border-radius:14px;padding:18px 22px;margin-top:18px}
+.check ol{margin-top:6px}
+.say{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.say span{background:var(--yellow);color:#17140a;font-weight:700;border-radius:20px;padding:3px 12px;font-size:15px}
+.studio{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;margin-top:22px}
+.lists{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;margin-top:8px}
+@media(max-width:760px){.lists{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.hero .in{grid-template-columns:minmax(0,1fr);gap:28px}
+.hero h1{max-width:20ch}
+.pair{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;margin-top:22px}
+.pair figure img{border-radius:12px}
+.hero-pic img{display:block;width:100%;height:auto;border-radius:18px;border:2px solid #ffffff1a;box-shadow:0 30px 80px #f2871c33}
+.strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:26px}
+@media(max-width:1000px){.strip{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:560px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.route{display:flex;height:46px;border-radius:10px;overflow:hidden;margin:22px 0 10px;max-width:900px}
+.route div{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:#111;white-space:nowrap;overflow:hidden;padding:0 4px}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 20px;max-width:900px;font-size:15px}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:22px}
+.num{background:#ffffff0d;border-radius:12px;padding:14px 16px}
+.num big{display:block;font-family:Fredoka,sans-serif;font-weight:600;font-size:30px;line-height:1.1;color:var(--yellow)}
+.num code{font-size:13px}
+.num span{display:block;font-size:15px;margin-top:4px}
+.vs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:22px;max-width:560px}
+</style>
+
+<style>
+.hero .in{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr)}
+@media(max-width:760px){.hero .in{grid-template-columns:minmax(0,1fr)}}
+.wide img{display:block;width:100%;height:auto;border-radius:14px;border:2px solid #ffffff1a}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.sizes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:22px}
+.sz{background:#ffffff0d;border-radius:14px;padding:18px}
+.sz.rec{background:#f7c53124;outline:2px solid var(--yellow)}
+.sz h3{margin:0 0 10px}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px;align-items:start}
+.sz dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 12px;font-size:15px}
+.sz dt{color:var(--dim)}
+.sz dd{margin:0;font-weight:700}
+.sz p{font-size:15px;margin:0 0 10px}
+.sz .url{margin:0}
+.headrow{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:16px;margin-top:22px;align-items:start}
+@media(max-width:860px){.trio,.sizes{grid-template-columns:minmax(0,1fr)}.headrow{grid-template-columns:repeat(2,minmax(0,1fr))}.headrow figure:first-child{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<div class="tiles"></div>
+<section class="hero"><div class="in">
+  <div>
+    <p class="sub">Stego · more detail · 19 December 2026</p>
+    <h1>More detail, and three sizes to try</h1>
+    <p class="lead">At the size you tested, the stegosaurus now has broad, pointed plates built from triangles, the tallest about as tall as the body is deep. It has a longer head with a snout that narrows to a pointed beak with two dark nostrils, and legs twice as thick with white toes. That’s 2,017 tiles, against the 1,887 you ran. And you can now try it bigger on your phone, three tiles to a wall, just by changing the address.</p>
+    <div class="ask"><p><b>One choice, and a phone check.</b> Which size should it be? At three tiles wide the tail is the catch: it fits only two loops, unless the back rises half as high again and the ride gets a third longer.</p></div>
+  </div>
+  <div class="phone"><img src="images/2026-12-19-more-head-big-pick.jpg" alt="The pick screen at size big: the head with its diamond eyes, raised over the blue car and the train"></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>More detail at the size you tested</h2>
+  <p>Same size and shape of ride as last time. Over the hips, the plates are now shields of triangles four tiles across (they were hexagons two across), so the back looks like a stegosaurus’s. Down the tail they still shrink to single triangles. The legs are two tiles thick (they were one), with a white toe in front of each column of tiles.</p>
+  <div class="pair">
+    <figure class="wide"><img src="images/2026-12-19-big-big-side.jpg" alt="The two-tile stegosaurus from the side, before: narrow plates" loading="lazy"><figcaption><b>Last time</b>Narrow plates, two tiles across.</figcaption></figure>
+    <figure class="wide"><img src="images/2026-12-19-more-big-side.jpg" alt="The two-tile stegosaurus from the side, now: broad pointed plates of triangles over the hips" loading="lazy"><figcaption><b>Now</b>Broad, pointed plates of triangles, tallest over the hips.</figcaption></figure>
+  </div>
+</div></section>
+
+<section><div class="in">
+  <h2>A head with a snout</h2>
+  <p>The skull is a tile longer, and the beak runs on and then narrows to a point one tile wide, with two dark-blue triangles near the tip for nostrils. From the side there’s now a taller skull at the back with the eye standing on top, and a long, lower snout tapering forward. Does it read as a head to you? The face from the front is the same one you saw last time: the diamond eyes above the beak.</p>
+  <div class="headrow">
+    <figure><img src="images/2026-12-19-more-head-big-profile.jpg" alt="From the side, mouth shut" loading="lazy"><figcaption><b>From the side, mouth shut</b>The skull, the eye standing on it, the snout tapering forward.</figcaption></figure>
+    <figure><img src="images/2026-12-19-more-head-big-waiting.jpg" alt="Waiting, head up" loading="lazy"><figcaption><b>Waiting, head up</b>Seen from where he picks.</figcaption></figure>
+    <figure><img src="images/2026-12-19-more-head-big-ready.jpg" alt="At the start line" loading="lazy"><figcaption><b>At the start line</b>Beak up, mouth open.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>The choice: big, bigger or biggest</h2>
+  <p>Each size is one setting now, and your phone can show any of them without anything changing on the computer: add <code>?size=bigger</code> (or <code>small</code>, <code>big</code>, <code>biggest</code>) to the address. At three tiles to a wall the tunnel is half as wide and tall again. The loops of the coiled tail must sit further apart and further below each other so they don’t touch, and that’s what forces the tradeoff. At both three-tile sizes the gates, walls and boost pads move to fit the shape, so the first boost still blasts over the top of the back.</p>
+  <div class="sizes"><div class="sz rec"><h3>Big <span class=tag>what you see now</span></h3><dl><dt>Tunnel</dt><dd>2 tiles a wall · 8.5 × 6.8 m</dd><dt>Tiles</dt><dd>2,017</dd><dt>Ride</dt><dd>29–30 s</dd><dt>Tail</dt><dd>3 loops</dd><dt>Back</dt><dd>24 m high</dd></dl><p>The one you tested, with the new plates, head and legs. Known to run on your phone at 1,887 tiles; this adds 130.</p><p class="url"><code>?size=big</code></p></div><div class="sz"><h3>Bigger </h3><dl><dt>Tunnel</dt><dd>3 tiles a wall · 12.7 × 10.2 m</dd><dt>Tiles</dt><dd>2,446</dd><dt>Ride</dt><dd>24–26 s</dd><dt>Tail</dt><dd>2 loops</dd><dt>Back</dt><dd>24 m high</dd></dl><p>Half as big again. To keep the loops from touching, the tail only fits two of them: the ride is a little shorter than now. At the start line the eyes are above the top of the screen: he sees the beak and the mouth, not the face.</p><p class="url"><code>?size=bigger</code></p></div><div class="sz"><h3>Biggest </h3><dl><dt>Tunnel</dt><dd>3 tiles a wall · 12.7 × 10.2 m</dd><dt>Tiles</dt><dd>3,663</dd><dt>Ride</dt><dd>38–40 s</dd><dt>Tail</dt><dd>3 loops</dd><dt>Back</dt><dd>36 m high</dd></dl><p>Keeps your three loops by raising the back half as high again and lengthening the climb. The ride is a third longer, and it’s nearly twice the tiles you’ve tested. Same head as bigger: no face from the start line.</p><p class="url"><code>?size=biggest</code></p></div></div>
+  <div class="trio">
+    <figure><img src="images/2026-12-19-more-big-side.jpg" alt="Big" loading="lazy"><figcaption><b>Big</b>Each picture is scaled to fit, so compare the shape, not the size.</figcaption></figure>
+    <figure><img src="images/2026-12-19-more-bigger-side.jpg" alt="Bigger" loading="lazy"><figcaption><b>Bigger</b>Two loops of tail.</figcaption></figure>
+    <figure><img src="images/2026-12-19-more-biggest-side.jpg" alt="Biggest" loading="lazy"><figcaption><b>Biggest</b>The back climbs to 36 m to fit three loops.</figcaption></figure>
+  </div>
+</div></section>
+
+<section><div class="in">
+  <h2>How the bigger head looks to him</h2>
+  <p>The pick screen’s camera stays put beside the vehicles, so this does show the real difference. A one-tile eye was lost on a head this size, so at three tiles the eyes are hexagons of six triangles. They peek over the top of the head, white against the sky, with the pupils low and toward the middle, looking down at him. The camera tips up a little so they stay in view.</p>
+  <div class="thumbs">
+    <figure><img src="images/2026-12-19-more-head-bigger-waiting.jpg" alt="Bigger, waiting" loading="lazy"><figcaption><b>Bigger, waiting</b>The hexagon eyes over the top of the head.</figcaption></figure>
+    <figure><img src="images/2026-12-19-more-head-big-pick.jpg" alt="Big, pick screen" loading="lazy"><figcaption><b>Big, pick screen</b>For comparison.</figcaption></figure>
+    <figure><img src="images/2026-12-19-more-head-bigger-pick.jpg" alt="Bigger, pick screen" loading="lazy"><figcaption><b>Bigger, pick screen</b>The head towers over the vehicles.</figcaption></figure>
+  </div>
+  <div class="thumbs">
+    <figure><img src="images/2026-12-19-more-big-intro.jpg" alt="Intro, big" loading="lazy"><figcaption><b>Intro, big</b>The camera rises to see the creature.</figcaption></figure>
+    <figure><img src="images/2026-12-19-more-bigger-intro.jpg" alt="Intro, bigger" loading="lazy"><figcaption><b>Intro, bigger</b></figcaption></figure>
+    <figure><img src="images/2026-12-19-more-biggest-intro.jpg" alt="Intro, biggest" loading="lazy"><figcaption><b>Intro, biggest</b>The camera is higher, so the head looks smaller.</figcaption></figure>
+  </div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Inside the three-tile tunnel</h2>
+  <p>The camera follows the car the same way, so the car looks the same size and the tunnel looks roomier. Steering room is the same as now (1.4 m each way). The see-through walls stand further off, so the ride feels more like a hall than a tight tunnel. Whether that’s better is for you and Dylan to judge.</p>
+  <div class="strip"><figure><img src="images/2026-12-19-more-bigger-1-climb.jpg" alt="Up the back" loading="lazy"><figcaption><b>Up the back</b>The walls stand further off; the car looks the same, the tunnel bigger.</figcaption></figure><figure><img src="images/2026-12-19-more-bigger-02-gate-ahead.jpg" alt="A gate" loading="lazy"><figcaption><b>A gate</b>Gates, walls and pads grow with the tunnel.</figcaption></figure><figure><img src="images/2026-12-19-more-bigger-06-pad-ahead.jpg" alt="A rainbow pad" loading="lazy"><figcaption><b>A rainbow pad</b>Across the wider floor.</figcaption></figure><figure><img src="images/2026-12-19-more-bigger-5-tight-loop.jpg" alt="Round the tail" loading="lazy"><figcaption><b>Round the tail</b>Two loops at this size.</figcaption></figure><figure><img src="images/2026-12-19-more-bigger-8-tip.jpg" alt="Out the tail" loading="lazy"><figcaption><b>Out the tail</b>Under the tail spikes.</figcaption></figure></div>
+</div></section>
+
+<section class="blue"><div class="in two">
+  <div>
+    <h2>Check it on the phone</h2>
+    <ol>
+      <li>In a terminal on the computer (not inside Claude): <code>cd ~/projects/stego && npm run dev</code></li>
+      <li>On the phone, open the printed <b>Network:</b> address with <code>?debug</code> on the end. That’s <b>big</b>.</li>
+      <li>Ride once. Read the <b>fps</b> on the pick screen and over the top of the back (the overlay says <b>at</b> about 200).</li>
+      <li>Change the end of the address to <code>?size=bigger&amp;debug</code> and ride again, then <code>?size=biggest&amp;debug</code> (its top is at about 280).</li>
+    </ol>
+  </div>
+  <div>
+    <h3>Tell me</h3>
+    <ul>
+      <li>The fps at each size, especially <b>biggest</b>: 3,663 tiles, nearly twice what you’ve run.</li>
+      <li>Which size should be the default.</li>
+      <li>How each feels to ride: snug or roomy.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section><div class="in lists">
+  <div>
+    <h3>Checked here</h3>
+    <ul class="ok">
+      <li>All the logic tests pass at all four sizes: every tile a real tile at its real size, the tail never runs into itself, no leg in the way, the camera always sees the vehicle and stays clear of the head in the intro, 40 toddler rides per vehicle stay inside the walls and earn both boosts.</li>
+      <li>At every size, every test ride reaches the tail and earns both boosts.</li>
+      <li><b>Small</b> is still the 1,111-tile version you first tested, so you can go back to it.</li>
+      <li>The flat eyes from last time still build at both head sizes.</li>
+      <li>In my test browser at big, bigger and biggest: the intro, skipping it, rides in both vehicles, the finish wag and ride again all work, with no errors. The <code>?size=</code> switch picks each size, and an unknown size falls back to big.</li>
+      <li>Game logic takes about 1 ms a frame even at biggest, and the effects are all prepared while the page loads at every size.</li>
+      <li>The production build compiles.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Not checked, or not perfect yet</h3>
+    <ul class="no">
+      <li>Frame rate on the phone at 2,017, 2,446 and 3,663 tiles.</li>
+      <li>On the tightest bends, the tiles fan apart a little more at three tiles wide: up to 1.2–1.3 m (1.1 m at big).</li>
+      <li>At three tiles wide, at the start line the eyes are above the top of the screen: he sees the beak and the mouth, not the face. They’re in view on the pick screen and in the intro.</li>
+    </ul>
+  </div>
+</div></section>
+<footer><div class="in">Game stills only. No family photos or reference pictures are on this page. Private to you.</div></footer>
+</body>
+</html>
