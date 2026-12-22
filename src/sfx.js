@@ -17,9 +17,22 @@ export const CLIP_GROUPS = {
 };
 export const CLIP_GAIN = 0.9;
 
+// Two more recordings, always there (not family voices, so not in the groups):
+//   crash       vroom's garbage-can crash, for bursting through a wall
+//   train-song  the red toy train's own song, cut into an endless loop by
+//               scripts/song.py. The file holds a little extra at both ends;
+//               it repeats between these two points (seconds), exactly one
+//               round of the toy's song apart.
+const CRASH = 'crash';
+export const SONG = { name: 'train-song', loopStart: 0.2, loopEnd: 0.2 + 19.017143 };
+
 export class Sfx {
   constructor(opts = {}) {
     this.tapLength = opts.tapLength ?? 1.0; // seconds a tap's rev / chuff lasts (config.js: sound)
+    this.songVolume = opts.songVolume ?? 0.4;
+    this.crashVolume = opts.crashVolume ?? 0.9;
+    this.songWanted = false; // the train is racing, so its song should be playing
+    this.song = null;        // { src, g } while it plays
     this.ctx = null;
     this.clips = new Map();
     this.last = {};
@@ -60,6 +73,8 @@ export class Sfx {
         .then((b) => this.ctx.decodeAudioData(b))
         .then((buf) => this.clips.set(name, buf))
         .catch(() => {}); // a missing clip just means the stand-in plays
+    fetchClip(CRASH);
+    fetchClip(SONG.name).then(() => { if (this.songWanted) this.songOn(); }); // asked for before it arrived
     // the list `npm run sounds` wrote (none yet = stand-ins only)
     fetch('sounds/clips.json')
       .then((r) => (r.ok ? r.json() : {}))
@@ -138,6 +153,53 @@ export class Sfx {
       g.setTargetAtTime(0, t, 0.04);
       this.busyUntil = t;
     }
+  }
+
+  // ---- the train's song ----
+  // It starts with his first tap after the green light and goes round and round
+  // until he crosses the finish line. Safe to call on every tap: it never
+  // starts twice. The next race plays it from the top again.
+  songOn() {
+    this.songWanted = true;
+    if (this.song || !this._ensure()) return;
+    const buf = this.clips.get(SONG.name);
+    if (!buf) return; // still loading: _load() calls back here when it's in
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.loopStart = SONG.loopStart;
+    src.loopEnd = SONG.loopEnd;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(this.songVolume, t + 0.15);
+    src.connect(g);
+    g.connect(this.ctx.destination);
+    src.start(t, SONG.loopStart);
+    this.song = { src, g };
+  }
+
+  songOff() {
+    this.songWanted = false;
+    if (!this.song) return;
+    const { src, g } = this.song, t = this.ctx.currentTime;
+    this.song = null;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(0, t, 0.1);
+    src.stop(t + 0.6);
+  }
+
+  get hasSong() { return this.clips.has(SONG.name); }
+
+  // ---- the countdown ----
+  // the street light: the same friendly beep for 3, 2 and 1, then a higher,
+  // longer one for GO
+  beep(go = false) {
+    if (!this._ensure()) return;
+    const t = this.ctx.currentTime, f = go ? 1047 : 523, dur = go ? 0.75 : 0.28;
+    this._tone('triangle', f, f, t, dur, 0.24);
+    this._tone('square', f, f, t, dur * 0.8, 0.04);
+    if (go) this._tone('triangle', 1319, 1319, t, dur, 0.12);
   }
 
   // ---- little synth helpers ----
@@ -430,7 +492,22 @@ export class Sfx {
     });
   }
 
-  // wall: a clattering cascade of plastic tiles snapping and skittering
+  // bursting through a wall: vroom's crash. (It isn't a voice, so it never
+  // makes the cheer that follows wait its turn.)
+  crash() {
+    if (!this._ensure()) return;
+    const buf = this.clips.get(CRASH);
+    if (!buf) { this.clatter(); return; }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const g = this.ctx.createGain();
+    g.gain.value = this.crashVolume;
+    src.connect(g);
+    g.connect(this.ctx.destination);
+    src.start();
+  }
+
+  // the crash's stand-in: a clattering cascade of plastic tiles snapping and skittering
   clatter() {
     if (!this._ensure()) return;
     const t0 = this.ctx.currentTime;

@@ -5,14 +5,14 @@
 import { CFG } from '../src/config.js';
 import { stegoTrack } from '../src/track.js';
 import * as THREE from 'three';
-import { stegoShape, stegoPlan, layoutStego, poseHead } from '../src/creatures/stego.js';
+import { stegoShape, stegoPlan, stegoOutline, layoutStego, poseHead, wagAt, wagKinds } from '../src/creatures/stego.js';
 import { SHAPES } from '../src/tiles.js';
 import { Rider, laneLimit } from '../src/rider.js';
 import { CAR_PROFILE, CAR_HALF_LEN } from '../src/vehicles/car.js';
 import { TRAIN_PROFILE, TRAIN_HALF_LEN } from '../src/vehicles/train.js';
-import { planCourse, CourseBrain } from '../src/checkpoints.js';
+import { planCourse, CourseBrain, wallTiles } from '../src/checkpoints.js';
 import { bendLean } from '../src/camera.js';
-import { planIntro, IntroClock, headAt, introTimes, restPose, RIDE_POSE } from '../src/intro.js';
+import { planIntro, creatureFrame, IntroClock, headAt, introTimes, restPose, RIDE_POSE } from '../src/intro.js';
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
@@ -357,6 +357,51 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
   check('the rules pay out in order', seen.join(' ') === 'g1 w2 g3 r b w1 g2 w3 r b', seen.join(' '));
 }
 
+// ---- the smash walls are real tiles too ----------------------------------------
+// Full-size triangles, edge to edge, inside the tunnel, filling nearly all of it.
+{
+  const { tiles, lean, y0 } = wallTiles(shape), T = shape.T, h = (Math.sqrt(3) / 2) * T;
+  let out = -Infinity, top = 0;
+  for (const w of tiles) for (const [x, y] of w.down ? [[-T / 2, h / 3], [T / 2, h / 3], [0, (-2 * h) / 3]] : [[-T / 2, -h / 3], [T / 2, -h / 3], [0, (2 * h) / 3]]) {
+    const up = y0 + (w.up + y) * Math.cos(lean);
+    top = Math.max(top, up);
+    out = Math.max(out, Math.abs(w.x + x) - shape.halfWidthAt(up));
+  }
+  const filled = (tiles.length * T * h * Math.cos(lean)) / 2 / (shape.b * shape.H);
+  check('a smash wall is whole triangle tiles that fit the tunnel', tiles.length === shape.N ** 2 && out < 0.05 && top < shape.H,
+    `${tiles.length} tiles, leaning back ${THREE.MathUtils.radToDeg(lean).toFixed(0)}°, widest ${out.toFixed(2)} m past the tunnel's walls`);
+  check('…and fill it, so he can\'t miss', filled > 0.85, `${(100 * filled).toFixed(0)}% of the opening`);
+}
+
+// ---- the tail wag ----------------------------------------------------------------
+// The intro's big wag swings the end of the tail a long way: it must never
+// swing into the rest of him, and nothing in it may be a checkpoint (those
+// stand still while the tail moves).
+{
+  const W = wagKinds(CFG).intro, plan = stegoPlan(track, CFG), from = m.bodyEnd - W.length;
+  const a = new THREE.Vector3(), b = new THREE.Vector3();
+  let worst = Infinity, at = '', swing = 0;
+  for (let age = 0; age < 6; age += 0.05) for (let s = from; s <= m.bodyEnd; s += 4) {
+    const { x } = wagAt(W, s, m.bodyEnd, age);
+    track.toWorld(s, x, 0, a);
+    swing = Math.max(swing, Math.abs(x));
+    for (let s2 = m.mouth; s2 < s - 45; s2 += 3) {
+      track.toWorld(s2, 0, 0, b);
+      if (b.y - plan.belly(s2) > a.y + shape.H + plan.plate(s)) continue; // passes well above it
+      const gap = Math.hypot(a.x - b.x, a.z - b.z) - plan.bellyHalf(s2) - shape.b;
+      if (gap < worst) { worst = gap; at = `${s.toFixed(0)} m vs ${s2.toFixed(0)} m`; }
+    }
+    for (const L of plan.legs) {
+      const foot = track.toWorld(L.s, L.side * L.x, 0, b);
+      const gap = Math.hypot(a.x - foot.x, a.z - foot.z) - Math.hypot(plan.legWide, plan.legLong) / 2 - shape.b;
+      if (gap < worst) { worst = gap; at = `${s.toFixed(0)} m vs a leg`; }
+    }
+  }
+  check('the wagging tail never hits the rest of him', worst > 0, `swings ${swing.toFixed(0)} m each way, closest ${worst.toFixed(1)} m (${at})`);
+  check('no gate, wall or pad stands in the part that wags', planCourse(CFG).every((i) => i.s < from), `wags from ${from.toFixed(0)} m on`);
+  check('the tail is still again before the ride', W.fall < CFG.intro.lower - 0.2, `settles in ${W.fall} s of the ${CFG.intro.lower} s the head takes to come down`);
+}
+
 // ---- the intro ---------------------------------------------------------------
 // The creature waits head-up, roars, then lowers its head onto the floor for
 // the ride. It must end EXACTLY in the pose the ride was built around, a skip
@@ -367,7 +412,10 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
   const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
   const samePose = (p, q, eps = 1e-9) => near(p.lift, q.lift, eps) && near(p.mouth, q.mouth, eps) && near(p.shake, q.shake, eps);
   // the pick screen's camera (pick.js pose(): 4.8–14 m back, depending on the screen's shape)
-  const froms = [4.8, 14].map((d) => ({ pos: track.toWorld(0.5 - d, 0, 1.45), look: track.toWorld(1.2, 0, 2.1) }));
+  // on a phone lying on its side, and on one held upright
+  const froms = [[4.8, 'on its side', { fov: CFG.cam.fovLandscape, aspect: 860 / 412 }], [14, 'upright', { fov: CFG.cam.fovPortrait, aspect: 412 / 860 }]]
+    .map(([d, screen, view]) => ({ pos: track.toWorld(0.5 - d, 0, 1.45), look: track.toWorld(1.2, 0, 2.1), screen, view }));
+  const outline = stegoOutline(track, CFG);
   for (const [hold, label] of [[CFG.pick.leave, 'after picking'], [CFG.intro.holdAgain, 'on ride again']]) {
     const T = introTimes(CFG, hold);
     check(`intro ${label}: starts in the waiting pose (head up ${CFG.intro.headUp}°, mouth shut)`, samePose(headAt(0, T), restPose(CFG)) && samePose(headAt(T.roar0 - 1e-6, T), restPose(CFG)));
@@ -388,7 +436,7 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
       `biggest step ${worstLift.toFixed(2)}° and ${worstMouth.toFixed(3)} of the jaw per frame; lowest ${lowest.toFixed(2)}°`);
 
     for (const from of froms) {
-      const plan = planIntro(track, CFG, from, hold);
+      const plan = planIntro(track, CFG, from, hold, from.view, outline);
       // unskipped: every cue once, in order, "done" last
       const clk = new IntroClock(plan);
       const cues = [];
@@ -419,14 +467,33 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
       // never jumps, and stays clear of the creature
       const P = new THREE.Vector3(), L = new THREE.Vector3(), Q = new THREE.Vector3(), c = new THREE.Vector3();
       const plan2 = stegoPlan(track, CFG);
-      let held = 0, lowY = Infinity, jump = 0, clear = Infinity, where = '';
+      let held = 0, lowY = Infinity, jerk = 0, clear = Infinity, where = '';
+      // how far it moves in a frame is judged against how far off the creature
+      // is: out on the big circle a few meters is nothing. Same for turning.
+      const mid = creatureFrame(track).mid, dir = new THREE.Vector3(), dir0 = new THREE.Vector3(), cam3 = new THREE.PerspectiveCamera(from.view.fov, from.view.aspect, 0.1, 2000);
+      let turned = 0, spin = 0, a0 = null, seen = 0, off = 0, nd = new THREE.Vector3();
       plan.cam(0, Q, L);
+      dir0.subVectors(L, Q).normalize();
       for (let t = 0; t <= T.end; t += DT) {
         plan.cam(t, P, L);
         if (t <= T.hold) held = Math.max(held, P.distanceTo(from.pos));
         lowY = Math.min(lowY, P.y);
-        jump = Math.max(jump, P.distanceTo(Q));
+        const near = Math.min(P.distanceTo(mid), P.distanceTo(L));
+        jerk = Math.max(jerk, P.distanceTo(Q) / Math.max(near, 8));
         Q.copy(P);
+        spin = Math.max(spin, THREE.MathUtils.radToDeg(dir.subVectors(L, P).normalize().angleTo(dir0)));
+        dir0.copy(dir);
+        if (t < T.roar0) {
+          const a = Math.atan2(P.x - mid.x, P.z - mid.z);
+          if (a0 !== null) turned += Math.atan2(Math.sin(a - a0), Math.cos(a - a0));
+          a0 = a;
+          // out on the big circle, every bit of him is on the screen
+          if (t > T.fly0 && plan.circle(t, new THREE.Vector3(), new THREE.Vector3()) > 0.999) {
+            seen += DT;
+            cam3.position.copy(P); cam3.lookAt(L); cam3.updateMatrixWorld(true);
+            for (const p of outline) { nd.copy(p).project(cam3); off = Math.max(off, Math.abs(nd.x), Math.abs(nd.y)); }
+          }
+        }
         // clearance: from the tunnel's spine and its plates (straight up from the
         // ridge), and from the head (the skull, raised as high as it rears)
         // the head: its real tiles, posed the way the intro holds it at t
@@ -441,8 +508,10 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
         }
       }
       check(`intro camera ${label} (from ${from.pos.z.toFixed(0)} m): holds still through the trap door`, held < 1e-6, `moved ${held.toFixed(3)} m`);
-      check(`…never under the floor, never jumps, stays clear of the creature`, lowY > 1 && jump < 2.5 && clear > 6,
-        `lowest ${lowY.toFixed(1)} m, biggest step ${jump.toFixed(2)} m/frame, closest ${clear.toFixed(1)} m (${where})`);
+      check(`…never under the floor, never jumps, stays clear of the creature`, lowY > 1 && jerk < 0.06 && spin < 2.5 && clear > 6,
+        `lowest ${lowY.toFixed(1)} m, biggest step ${(100 * jerk).toFixed(1)}% of the way to him, fastest turn ${spin.toFixed(1)}°/frame, closest ${clear.toFixed(1)} m (${where})`);
+      check(`…goes all the way round him`, Math.abs(Math.abs(turned) - 2 * Math.PI) < 0.45, `${THREE.MathUtils.radToDeg(Math.abs(turned)).toFixed(0)}°`);
+      check(`…with all of him on the screen, phone ${from.screen}`, seen > 2.5 && off <= 1, `for ${seen.toFixed(1)} s, reaching ${(100 * off).toFixed(0)}% of the way to the edges`);
       check(`…and the fog is back to the ride's by the end`, plan.fog(0) === 0 && plan.fog(T.end) === 0 && plan.fog((T.roar0 + T.lower0) / 2) === 1);
     }
   }

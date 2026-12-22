@@ -73,16 +73,18 @@ export const CFG = {
     // tiles, and sets the numbers that have to change with it: a bigger tunnel
     // needs the tail's loops further apart, and a higher back, so they don't
     // touch (the smoke test checks). To try another size on the phone without
-    // changing this, add ?size=bigger (or small, big, biggest) to the address.
-    size: 'big',
+    // changing this, add ?size=big (or small, bigger, biggest) to the address.
+    size: 'bigger',
     sizes: {
       // small: tunnel 4.2 m wide × 3.4 tall, a box head; ~1,100 tiles, a 26 s ride
       small: { across: 1, height: 24, climb: 165, tailLoops: 3, coilTight: 16, coilLoose: 36, firstDrop: 5, backLegs: 0.82, plates: 19 },
       // big: 8.5 × 6.8, a long head with a beak; ~2,000 tiles, a 29 s ride
       big: { across: 2, height: 24, climb: 165, tailLoops: 3, coilTight: 16, coilLoose: 52, firstDrop: 8, backLegs: 0.74, plates: 25 },
-      // bigger: 12.7 × 10.2, but the tail only fits two loops; ~2,400 tiles, a 25 s ride
-      bigger: { across: 3, height: 24, climb: 165, tailLoops: 2, coilTight: 22, coilLoose: 56, firstDrop: 8, backLegs: 0.74, plates: 29,
-        checkpoints: [50, 88, 126, 289, 410, 531] },
+      // bigger: 12.7 × 10.2, with a shorter tail: one loop and a half, so its tip
+      // comes round beside the body, pointing back toward the head; ~2,100 tiles,
+      // a 20 s ride (it was 25 s with two loops)
+      bigger: { across: 3, height: 24, climb: 165, tailLoops: 1.5, coilTight: 22, coilLoose: 46, firstDrop: 8, backLegs: 0.74, plates: 29,
+        checkpoints: [50, 88, 126, 256, 330, 404] },
       // biggest: as bigger, with three loops: the back has to rise half as high
       // again to fit them; ~3,600 tiles, a 39 s ride
       biggest: { across: 3, height: 36, climb: 240, tailLoops: 3, coilTight: 20, coilLoose: 68, firstDrop: 8, backLegs: 0.74, plates: 29,
@@ -188,6 +190,8 @@ export const CFG = {
   // ---- sounds
   sound: {
     tapLength: 1.0,         // seconds one tap's sound lasts: the car's rev, the train's big chuff
+    songVolume: 0.4,        // how loud the red toy train's song plays from the train's first tap to the finish line (0 = off, 1 = as loud as a voice)
+    crashVolume: 0.9,       // how loud the crash is when a wall bursts
   },
 
   // ---- the pick-a-vehicle screen
@@ -201,30 +205,46 @@ export const CFG = {
   // ---- the intro: the creature comes alive before every ride
   // While he waits at the start line, the creature stands with its head up and
   // its mouth shut. Then, in order (seconds):
-  //   hold → the camera flies up and round the creature → it ROARS (head
-  //   shakes, a rainbow wave runs from its head to the tip of its tail) → it
-  //   opens wide and lowers its head until the jaw lies on the floor → the
-  //   camera swoops down behind him. ≈ 9 s from picking to driving.
+  //   hold → the camera flies up and all the way round the creature while it
+  //   wags its tail, backing off as far as it must to fit the whole creature on
+  //   the screen → it ROARS (head shakes, a rainbow wave runs from its head to
+  //   the tip of its tail) → it opens wide and lowers its head until the jaw
+  //   lies on the floor → the camera swoops down behind him, and the
+  //   street light counts 3, 2, 1. ≈ 19 s from picking to the green light, 17 s
+  //   on ride again.
   // A tap skips straight to the swoop (but not in the first `skipAfter` s of
   // the flight, so the taps that picked his vehicle don't skip it by accident).
   intro: {
     holdAgain: 0.5,         // pause before flying off on "ride again" (picking uses pick.leave)
-    fly: 2.6,               // the camera rising and arcing out to see the whole creature
+    circle: 8,              // the camera's full trip round the creature (longer = slower)
+    circleUp: 30,           // how high it looks down from on the way round (degrees; 0 = level, 90 = from
+                            // straight above)
+    circleFill: 0.94,       // how much of the screen the whole creature fills on the way round (above 1
+                            // it's bigger, but its ends run off the sides)
+    wag: { size: 13, rate: 0.7, length: 80 }, // the tail wagging meanwhile: how far the tip swings each way (m),
+                            // swings per second, and how much of the tail joins in (from the tip, m)
     roar: 1.7,              // the roar: mouth wide, head shaking
     lower: 2.2,             // opening up and lowering the head to the floor
-    swoop: 1.4,             // the camera swooping down behind his vehicle
+    swoop: 1.4,             // the camera swooping down behind his vehicle (then the countdown, below)
     skipAfter: 0.4,         // taps can't skip until this long after the camera starts to fly
                             // (make it 99 to make the intro unskippable)
     skipSwoop: 0.8,         // after a skip, how quickly the camera gets behind him
     headUp: 12,             // how far the head is raised while he waits (degrees)
     roarUp: 26,             // …and how far it rears up as it roars
     waveSpeed: 210,         // how fast the roar's rainbow runs down the body (m/s)
-    arc: 20,                // how far round to the creature's side the camera swings as it
-                            // rises (degrees). A full circle doesn't fit an upright phone:
-                            // side-on, the creature is far too long to fit on the screen
     // how far the camera can see while it's up high showing the whole creature
     // (in the ride it's cam.fogStart → cam.fogEnd)
-    fogStart: 170, fogEnd: 560,
+    fogStart: 480, fogEnd: 1100,
+  },
+
+  // ---- 3, 2, 1, GO: the street light that starts every race. Red shows 3,
+  // then 2; yellow shows 1; green says GO, and from then on a tap drives.
+  // (Taps before that rev the engine on the spot.)
+  countdown: {
+    beat: 0.9,              // seconds each number stays up
+    lead: 0.15,             // a breath before the 3, after the camera swoops in behind him…
+    leadAgain: 0.6,         // …and after the start-over button, while the light swings down
+    green: 0.9,             // how long the green light stays before it swings away
   },
 
   // ---- the finish: out of the tail

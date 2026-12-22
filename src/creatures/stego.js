@@ -211,6 +211,41 @@ export function stegoPlan(track, cfg) {
   return { bodyStart, n, segLen, segS, segAt, plates, plate, cls, rows, belly, bellyHalf, legs, sF, sH, legWide: st.legAcross * shape.N * T, legLong: st.legAlong * T };
 }
 
+// How the wagging tail lies: at distance s along the body, how far it's swung
+// sideways (m) and how much it's turned there (a slope). W: size, rate, length,
+// time, lag, rise, fall (buildStego, WAGS); age: seconds since it started.
+export function wagAt(W, s, bodyEnd, age) {
+  const from = bodyEnd - W.length, u = Math.max(0, (s - from) / W.length);
+  if (u === 0 || age >= W.time) return { x: 0, slope: 0 };
+  const env = Math.min(1, age / W.rise) * Math.min(1, (W.time - age) / W.fall);
+  const kk = W.lag / W.length; // the swish reaches the tip a little late, like a whip
+  const ph = 2 * Math.PI * W.rate * age - kk * (s - from);
+  return {
+    x: W.size * env * u * u * Math.sin(ph),
+    slope: W.size * env * ((2 * u) / W.length * Math.sin(ph) - u * u * kk * Math.cos(ph)),
+  };
+}
+export function wagKinds(cfg) {
+  const fin = cfg.finish, big = cfg.intro.wag;
+  return {
+    finish: { size: fin.wag, rate: fin.wagRate, length: fin.wagLength, time: fin.wagTime, lag: 2, rise: 0.3, fall: 1.2 },
+    intro: { size: big.size, rate: big.rate, length: big.length, time: Infinity, lag: 1.1, rise: 1, fall: 1 },
+  };
+}
+
+// Points all over the outside of the creature — both edges of the tunnel, the
+// ridge, the tips of the plates, the top of the raised head — as far out as
+// the tail swings when it wags. The intro keeps all of them on the screen.
+export function stegoOutline(track, cfg, plan = stegoPlan(track, cfg)) {
+  const { b, H } = stegoShape(cfg), m = track.marks, big = cfg.intro.wag, out = [];
+  for (let s = m.mouth; s < m.bodyEnd + 4; s += 4) {
+    const u = Math.max(0, (Math.min(s, m.bodyEnd) - (m.bodyEnd - big.length)) / big.length), w = b + big.size * u * u;
+    const head = s < plan.bodyStart ? cfg.stego.tile * 2 : 0;
+    out.push(track.toWorld(s, w, 0), track.toWorld(s, -w, 0), track.toWorld(s, 0, H + Math.max(head, plan.plate(s))));
+  }
+  return out;
+}
+
 // A rigid panel frame for the Tiler, from where its corner (0, 0) sits and
 // which way its u (along) and v (up) edges run, all in the node's meters.
 const _N = new THREE.Vector3();
@@ -632,31 +667,33 @@ export function buildStego(scene, track, cfg) {
   // `from` at `speed` m/s (negative runs back toward the head)
   let wave = null;
   const waveAt = (t) => wave.from + wave.speed * (t - wave.t0);
-  // the happy tail wag at the finish: the last stretch of tail (and its
-  // spikes and plates, which stand on it) swishes side to side, most at the tip
-  const fin = cfg.finish;
-  const wagFrom = m.bodyEnd - fin.wagLength;
-  const wagNodes = segs.filter((g) => g.s > wagFrom).map((g) => ({
+  // the tail wag: the last stretch of tail (and its spikes and plates, which
+  // stand on it) swishes side to side, most at the tip. Two kinds: the happy
+  // little one at the finish, seen from close by, and the big slow one in the
+  // intro, seen from far off.
+  const WAGS = wagKinds(cfg);
+  const wagNodes = segs.filter((g) => g.s > m.bodyEnd - Math.max(WAGS.finish.length, WAGS.intro.length)).map((g) => ({
     nd: g.nd, s: g.s, pos: g.nd.position.clone(), yaw: g.nd.rotation.y, left: new THREE.Vector3(Math.cos(g.nd.rotation.y), 0, -Math.sin(g.nd.rotation.y)),
   }));
-  let wagT0 = null;
+  let wagging = null; // { ...one of WAGS, t0 }
 
   const pose = (p) => poseHead(L, p);
 
   function wagUpdate(t) {
-    if (wagT0 === null) return;
-    const age = t - wagT0;
-    const done = age >= fin.wagTime;
-    const env = done ? 0 : Math.min(1, age / 0.3) * Math.min(1, (fin.wagTime - age) / 1.2);
-    const w = 2 * Math.PI * fin.wagRate, kk = 0.05; // the swish lags a little toward the tip
+    if (!wagging) return;
+    const age = t - wagging.t0;
+    if (age >= wagging.time) { wagStop(); return; }
     for (const n of wagNodes) {
-      const u = Math.max(0, (n.s - wagFrom) / fin.wagLength), ph = w * age - kk * (n.s - wagFrom);
-      const x = fin.wag * env * u * u * Math.sin(ph);
-      const slope = fin.wag * env * ((2 * u) / fin.wagLength * Math.sin(ph) - u * u * kk * Math.cos(ph));
+      const { x, slope } = wagAt(wagging, n.s, m.bodyEnd, age);
       n.nd.position.copy(n.pos).addScaledVector(n.left, x);
       n.nd.rotation.y = n.yaw + Math.atan(slope);
     }
-    if (done) wagT0 = null;
+  }
+  // back to rest at once
+  function wagStop() {
+    if (!wagging) return;
+    for (const n of wagNodes) { n.nd.position.copy(n.pos); n.nd.rotation.y = n.yaw; }
+    wagging = null;
   }
 
   function update(t, riderS, boostK) {
@@ -710,18 +747,22 @@ export function buildStego(scene, track, cfg) {
   const spikeTips = () => spikes.flatMap((sp) => sp.tips.map((tp) => sp.nd.localToWorld(tp.clone())));
 
   return {
-    root, shape, segs, head, hinge, jaw, eyes, plan, sets, sq: L.sets.sq, tri: L.sets.tri, update, pose, spikeTips,
+    root, shape, segs, head, hinge, jaw, eyes, plan, outline: stegoOutline(track, cfg, plan), sets, sq: L.sets.sq, tri: L.sets.tri, update, pose, spikeTips,
     jawOpen: L.mouthOpen, // the upper jaw's tilt when the mouth is wide open (the ride pose)
     flash(s, t, k = 1) { pulses.push({ s, t0: t, k }); },
     // a rainbow running along the whole body (the roar's, or the finish's)
     wave(t, from = m.mouth, speed = cfg.intro.waveSpeed) { wave = { t0: t, from, speed }; },
     get waving() { return wave !== null; },
-    wag(t) { wagT0 = t; },
+    // wag the tail: 'finish' stops by itself; 'intro' goes on until wagEnd()
+    // lets it settle (over its `fall` seconds)
+    wag(t, kind = 'finish') { wagStop(); wagging = { ...WAGS[kind], t0: t }; },
+    wagEnd(t) { if (wagging && wagging.time === Infinity) wagging.time = t - wagging.t0 + wagging.fall; },
+    get wagging() { return wagging !== null; },
     // straight back to standing still: no wave, no wag, every glow off
     calm() {
       wave = null;
       pulses.length = 0;
-      if (wagT0 !== null) { wagT0 = -1e9; wagUpdate(0); }
+      wagStop();
       for (const set of sets) for (const tile of set.tiles) tile.glow = 0;
       for (const set of sets) set.syncColors();
       glowing = false;

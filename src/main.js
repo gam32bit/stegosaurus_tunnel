@@ -18,18 +18,21 @@ import { planIntro, IntroClock, restPose, RIDE_POSE } from './intro.js';
 
 // The stegosaurus ride. First he picks the blue car or the train (pick.js),
 // while the creature stands waiting, head up and mouth shut. Then it comes
-// alive (intro.js): the camera flies up and round it, it roars, a rainbow runs
+// alive (intro.js): the camera flies all the way round it while it wags its
+// tail, it roars, a rainbow runs
 // down its body, it opens wide and lowers its head to the floor, and the camera
 // swoops down behind him. Tap to go, through the gates and walls, over the
 // rainbow pads, out the tail to a celebration — the tail wags, tile confetti
 // pops out of its spikes — then a ride-again button and a pick-again button.
 //
-// States: pick → intro → swoop → ready → ride → finish.
+// A street light counts him down — 3, 2, 1, GO — before every race.
+//
+// States: pick → intro → swoop → count → ready → ride → finish.
 // Every timed thing after the pick runs on the game's own clock (later()), so
 // test scripts that step the game see exactly what a phone would.
 //
 // URL extras for grown-ups: ?debug (speed/fps overlay), ?auto (drives itself),
-// ?v=car or ?v=train (skip the pick screen AND the intro), ?s=200 (start
+// ?v=car or ?v=train (skip the pick screen, the intro AND the first countdown), ?s=200 (start
 // partway along), ?nointro (ride again goes straight to the start line),
 // ?freeze (no clock — for test screenshots).
 const params = new URLSearchParams(location.search);
@@ -54,7 +57,7 @@ floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.01;
 scene.add(floor);
 
-const camera = new THREE.PerspectiveCamera(CFG.cam.fovPortrait, window.innerWidth / window.innerHeight, 0.08, 600);
+const camera = new THREE.PerspectiveCamera(CFG.cam.fovPortrait, window.innerWidth / window.innerHeight, 0.08, 1200);
 
 const track = stegoTrack(CFG);
 const stego = buildStego(scene, track, CFG);
@@ -192,7 +195,7 @@ function runTimers() {
 }
 
 // ---- game state -------------------------------------------------------------
-let state = 'pick'; // pick → intro → swoop → ready → ride → finish
+let state = 'pick'; // pick → intro → swoop → count → ready → ride → finish
 let intro = null;   // the intro's clock while the creature comes alive
 let leaving = false; // the pick screen's trap door / glide still playing
 const look = new THREE.Vector3(); // where the camera is looking during the intro
@@ -200,6 +203,11 @@ const setFog = (k) => {
   scene.fog.near = THREE.MathUtils.lerp(CFG.cam.fogStart, CFG.intro.fogStart, k);
   scene.fog.far = THREE.MathUtils.lerp(CFG.cam.fogEnd, CFG.intro.fogEnd, k);
 };
+// How close to the lens things still get drawn (m). In the tunnel that has to
+// be very close; out on the intro's big circle, hundreds of meters off, it has
+// to be further, or the tiles lying on the floor would flicker through it.
+const NEAR = camera.near, NEAR_INTRO = 1;
+const setNear = (n) => { if (camera.near !== n) { camera.near = n; camera.updateProjectionMatrix(); } };
 const hint = document.getElementById('hint');
 const again = document.getElementById('again');
 const pickAgain = document.getElementById('pickagain');
@@ -214,9 +222,12 @@ const ui = (mode) => { document.body.dataset.mode = mode; }; // index.html shows
 function restart() {
   timers = [];
   sfx.quiet(); // nothing from the last ride talks over this one
+  sfx.songOff();
+  lightAway();
   intro = null;
   leaving = false;
   setFog(0);
+  setNear(NEAR);
   stego.calm();
   stego.pose(RIDE_POSE);
   rider.reset(Number(params.get('s')) || track.marks.start);
@@ -239,6 +250,42 @@ function restart() {
   sfx.engineOff();
   state = 'ready';
   ui('ride');
+}
+
+// ---- the street light: 3, 2, 1, GO ---------------------------------------------
+// It runs on the game's own timers, so a fresh ride clears it. Only on green
+// does the state become 'ready', which is what lets a tap drive.
+const light = document.getElementById('light');
+const lamps = [...light.children];
+const lightIn = () => { lamp(null); light.classList.add('show'); };
+const lightAway = () => light.classList.remove('show');
+// light one lamp (red, yellow, green; null = all dark) with something written in it
+function lamp(color, text = '') {
+  for (const el of lamps) {
+    const on = el.classList.contains(color);
+    const again = on && el.classList.contains('on') && !el.classList.contains('again');
+    el.classList.toggle('on', on);
+    el.classList.toggle('again', again);
+    el.firstChild.textContent = on ? text : '';
+  }
+}
+let revving = false; // he pressed while it was counting
+function startCountdown(lead) {
+  const c = CFG.countdown;
+  state = 'count';
+  ui('count');
+  revving = false;
+  lightIn();
+  [['red', '3'], ['red', '2'], ['yellow', '1']].forEach(([color, n], i) => later(lead + i * c.beat, () => { lamp(color, n); sfx.beep(); }));
+  later(lead + 3 * c.beat, () => {
+    lamp('green', 'GO');
+    sfx.beep(true);
+    state = 'ready';
+    ui('ride');
+    showHint();
+    later(c.green, lightAway);
+    if (revving && controls.throttle) drive(); // still holding on: green means go
+  });
 }
 
 // the first time a ride is ready to go, show how to drive
@@ -299,26 +346,37 @@ function setOff() {
 function startIntro(hold, lookingAt) {
   stego.calm();
   stego.pose(restPose(CFG));
-  intro = new IntroClock(planIntro(track, CFG, { pos: camera.position, look: lookingAt }, hold));
+  intro = new IntroClock(planIntro(track, CFG, { pos: camera.position.clone(), look: lookingAt.clone() }, hold,
+    { fov: camera.fov, aspect: camera.aspect }, stego.outline));
   look.copy(lookingAt);
+  setNear(NEAR_INTRO);
   state = 'intro';
   ui('intro');
 }
 
 // what the intro says to do, as it happens
 function introCue(cue) {
-  if (cue === 'fly') { sfx.swoosh(); bannerOut(); }
+  if (cue === 'fly') { sfx.swoosh(); bannerOut(); stego.wag(t, 'intro'); }
   else if (cue === 'roar') sfx.roar();
   else if (cue === 'wave') { stego.wave(t); sfx.shimmer(); }
+  else if (cue === 'open') stego.wagEnd(t); // the tail settles as the head comes down
   else if (cue === 'thud') sfx.thud();
   else if (cue === 'skip') { sfx.hush(); stego.calm(); bannerOut(); }
   else if (cue === 'done') {
     stego.pose(RIDE_POSE);
     setFog(0);
+    setNear(NEAR);
+    // skipped from far out on the circle: cut to the head first, rather than
+    // rushing hundreds of meters through the dark (and through the creature)
+    if (intro.skipped) {
+      const end = intro.plan.cam(intro.plan.T.end, new THREE.Vector3(), ahead);
+      if (camera.position.distanceTo(end) > 60) { camera.position.copy(end); look.copy(ahead); }
+    }
     cam.swoopFrom(look, intro.skipped ? CFG.intro.skipSwoop : CFG.intro.swoop);
     intro = null;
     state = 'swoop';
     ui('swoop');
+    lightIn(); // the street light swings down as the camera swoops in
   }
 }
 const bannerOut = () => { if (picked.className.includes('show')) picked.className = picked.className.replace('show', 'out'); };
@@ -332,6 +390,7 @@ let celebrated = false;
 function onFinish() {
   state = 'finish';
   celebrated = false;
+  sfx.songOff(); // the race is over, and so is its song
   sfx.fanfare();
   stego.flash(track.marks.bodyEnd, t, 1);
   sparkles.fountain(rider.pos);
@@ -348,8 +407,10 @@ function celebrate() {
   later(CFG.finish.buttonsAfter, () => { if (state === 'finish') { again.classList.add('show'); pickAgain.classList.add('show'); } });
 }
 
-// the train's steady "CHUFF-chuff", on the same beat as its puffs of steam
+// the train's steady "CHUFF-chuff", on the same beat as its puffs of steam —
+// only if its song's recording is missing (the song has its own chugging)
 vehicles.train.onBeat = (strong) => {
+  if (sfx.hasSong) return;
   if (ride === vehicles.train && (state === 'ride' || state === 'finish') && rider.speed > 1)
     sfx.chug(rider.speed / CFG.cruise, strong);
 };
@@ -360,27 +421,36 @@ controls.onRelease = () => sfx.unlock(); // a phone only lets sound start when a
 controls.onPedal = () => {
   sfx.unlock();
   if (state === 'intro') { intro.tap(); return; } // a tap skips the intro (after a moment) — it never drives
-  if (state !== 'ready' && state !== 'ride') return; // taps only drive during the ride
-  if (state === 'ready') hint.style.opacity = '0';
-  state = 'ride';
-  rider.pedal();
+  if (state === 'count') { revving = true; engineTap(); return; } // red light: it hops and revs on the spot
+  if (state === 'ready' || state === 'ride') drive(); // taps only drive once the light is green
+};
+// what every tap sounds and looks like: a hop, and a rev or a chuff
+function engineTap() {
   ride.kick();
   if (ride === vehicles.train) sfx.chuff(rider.speed / CFG.cruise);
   else sfx.rev(rider.speed / CFG.cruise);
+}
+// a tap that drives; the first one starts the race, and the train's song
+function drive() {
+  if (state === 'ready') hint.style.opacity = '0';
+  state = 'ride';
+  rider.pedal();
+  if (ride === vehicles.train) sfx.songOn();
+  engineTap();
   back.set(-Math.sin(rider.yaw), 0, -Math.cos(rider.yaw));
   sparkles.burst(rider.pos, back, rider.boostK > 0);
-};
+}
 // ride again, same vehicle: back in front of the creature, which stands up
 // again and comes alive as before (no rings left from the pick screen)
 function rideAgain() {
   restart();
   pick.hide();
-  if (params.has('nointro')) return;
+  if (params.has('nointro')) { startCountdown(CFG.countdown.leadAgain); return; }
   pick.pose(camera); // the pick screen's view: his vehicle at the start line, the creature behind
   startIntro(CFG.intro.holdAgain, pick.camLook);
 }
-// start over mid-ride: straight back to the start line, no intro
-function startOver() { restart(); pick.hide(); }
+// start over mid-ride: straight back to the start line and the street light, no intro
+function startOver() { restart(); pick.hide(); startCountdown(CFG.countdown.leadAgain); }
 again.addEventListener('click', () => { sfx.unlock(); rideAgain(); });
 pickAgain.addEventListener('click', () => { sfx.unlock(); toPick(); });
 document.getElementById('restart').addEventListener('click', () => { sfx.unlock(); startOver(); });
@@ -400,7 +470,7 @@ function handle(ev) {
     setPips(ev.meter, color);
   } else if (ev.type === 'wall') {
     course.trigger(ev, t, rider.speed, fwd);
-    sfx.clatter();
+    sfx.crash();
     setTimeout(() => sfx.cheer(), 320);
     cam.shake(CFG.course.smashShake);
     stego.flash(ev.item.s, t, 0.7);
@@ -454,10 +524,8 @@ function tick(dt) {
     if (state === 'swoop') {
       cam.update(dt, rider);
       if (!cam.swooping && !leaving) {
-        state = 'ready';
-        ui('ride');
         bannerOut();
-        showHint();
+        startCountdown(CFG.countdown.lead);
       }
     }
     stego.update(t, rider.s, rider.boostK);
@@ -473,7 +541,7 @@ function tick(dt) {
   // the pick screen, or held through the swoop, doesn't set off on its own
   rider.throttle = state === 'ride' && (controls.throttle || auto);
   if (auto && state === 'ready') state = 'ride';
-  rider.steer = auto ? Math.sin(t * 0.8) * 0.9 : controls.steer;
+  rider.steer = state === 'count' ? 0 : auto ? Math.sin(t * 0.8) * 0.9 : controls.steer; // (no sliding about at the red light)
   rider.update(dt);
   if (state === 'ride') for (const ev of brain.update(rider.s + ride.halfLen)) handle(ev);
   if (state === 'finish' && !celebrated && rider.speed < 0.8) celebrate();
@@ -491,7 +559,7 @@ function tick(dt) {
     sparkles.trail(rider.pos, back, dt, rider.boostK);
   }
   speedLines.update(dt, rider.boostK);
-  pick.trail(dt, state !== 'ready'); // the start-line ring fades once he's off
+  pick.trail(dt, state !== 'ready' && state !== 'count'); // the start-line ring fades once he's off
   sparkles.update(dt);
   cam.update(dt, rider);
 }

@@ -8,9 +8,10 @@ import * as THREE from 'three';
 // Times, in seconds from the moment the ride was chosen (all in config.js, intro):
 //   0 ─ hold ─ fly0 ─ fly ─ roar0 ─ roar ─ lower0 ─ lower ─ end → the swoop
 //   hold:  the trap door swallows the other vehicle; the camera holds still
-//   fly:   the camera rises and arcs out to see the whole creature
+//   fly:   the camera rises and goes once all the way round the creature, far
+//          enough off to fit the whole of it on this screen, while it wags its tail
 //   roar:  mouth wide, head rearing and shaking, a rainbow wave sets off down
-//          the body; the camera keeps sweeping round
+//          the body; the camera, back in front of the head, pushes in
 //   lower: the camera dives in to the head while the mouth opens wide, then
 //          the head comes down until the lower jaw lies on the floor
 //   end:   the ride pose. The game swoops the camera down behind the vehicle.
@@ -27,7 +28,7 @@ export const RIDE_POSE = Object.freeze({ lift: 0, mouth: 1, shake: 0 });
 
 export function introTimes(cfg, hold) {
   const c = cfg.intro;
-  const fly0 = hold, roar0 = fly0 + c.fly, lower0 = roar0 + c.roar, end = lower0 + c.lower;
+  const fly0 = hold, roar0 = fly0 + c.circle, lower0 = roar0 + c.roar, end = lower0 + c.lower;
   return { hold, fly0, roar0, lower0, end, skipFrom: fly0 + c.skipAfter, wave: roar0 + 0.2, up: c.headUp, rear: c.roarUp };
 }
 
@@ -56,7 +57,7 @@ export function headAt(t, T) {
 
 // how far the fog is pushed back (0 = the ride's, 1 = the intro's far view)
 export function fogAt(t, T) {
-  return smooth(T.fly0, T.fly0 + 0.6 * (T.roar0 - T.fly0), t) * (1 - smooth(T.lower0, T.lower0 + 0.6 * (T.end - T.lower0), t));
+  return smooth(T.fly0, T.fly0 + 0.2 * (T.roar0 - T.fly0), t) * (1 - smooth(T.lower0, T.lower0 + 0.6 * (T.end - T.lower0), t));
 }
 
 // the sound and light cues, by the time they happen
@@ -65,10 +66,9 @@ export function cueTimes(T) {
 }
 
 // ---- the camera's path -----------------------------------------------------
-// A smooth curve through a few key places, each with its time:
-//   from the pick screen's view → a little back → up and out to one side of
-//   the creature's front → sweeping across to the other side as it roars →
-//   in front of the head, looking at it and the vehicle waiting below.
+// First once round the creature (circle(), below), then a smooth curve through
+// a few key places, each with its time: facing the head as it roars → pushing
+// in → in front of the head, looking at it and the vehicle waiting below.
 // (cubic Hermite through the keys, like Catmull-Rom but with real times, so
 // the camera eases in and out instead of lurching)
 function hermite(keys, t, out) {
@@ -102,14 +102,76 @@ export function creatureFrame(track) {
   return { mid, head, axis, size: hi.clone().sub(lo) };
 }
 
-export function planIntro(track, cfg, from, hold) {
+// Where to stand to see ALL of the creature from any side: for each direction
+// round it (STEPS of them), the spot to look at and how far back to be so that
+// every point of `outline` lands inside the screen. The screen's shape matters
+// a lot: side-on, an upright phone has to back off much further than one lying
+// on its side. Smoothed round the circle so the camera glides.
+const STEPS = 72;
+export function fitCircle(outline, view, cfg) {
+  const tanV = Math.tan(THREE.MathUtils.degToRad(view.fov / 2)) * cfg.intro.circleFill, tanH = tanV * view.aspect;
+  const up = THREE.MathUtils.degToRad(cfg.intro.circleUp), cu = Math.cos(up), su = Math.sin(up);
+  const box = new THREE.Box3().setFromPoints(outline);
+  const mid = box.getCenter(new THREE.Vector3());
+  const back = new THREE.Vector3(), right = new THREE.Vector3(), over = new THREE.Vector3(), q = new THREE.Vector3();
+  const axes = (i) => { // the camera's own directions when it stands at step i
+    const a = (i / STEPS) * Math.PI * 2;
+    back.set(Math.sin(a) * cu, su, Math.cos(a) * cu);  // from the creature to the camera
+    right.set(Math.cos(a), 0, -Math.sin(a));
+    over.crossVectors(back, right);
+  };
+  const need = (look) => { // how far back from `look` for everything to fit
+    let d = 0;
+    for (const p of outline) {
+      q.subVectors(p, look);
+      d = Math.max(d, q.dot(back) + Math.max(Math.abs(q.dot(right)) / tanH, Math.abs(q.dot(over)) / tanV));
+    }
+    return d;
+  };
+  const looks = [], dists = [];
+  for (let i = 0; i < STEPS; i++) {
+    axes(i);
+    const look = mid.clone();
+    for (let pass = 0; pass < 6; pass++) { // shift the aim until the creature sits in the middle
+      const d = need(look);
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of outline) {
+        q.subVectors(p, look);
+        const z = d - q.dot(back), x = q.dot(right) / z, y = q.dot(over) / z;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      look.addScaledVector(right, ((x0 + x1) / 2) * d).addScaledVector(over, ((y0 + y1) / 2) * d);
+    }
+    looks.push(look);
+  }
+  const round = (list, zero, add) => list.map((_, i) => { // a soft average over ±20° of the circle
+    let sum = zero(), n = 0;
+    for (let k = -4; k <= 4; k++) { const w = 5 - Math.abs(k); sum = add(sum, list[(i + k + STEPS) % STEPS], w); n += w; }
+    return [sum, n];
+  });
+  const softLooks = round(looks, () => new THREE.Vector3(), (a, v, w) => a.addScaledVector(v, w)).map(([v, n]) => v.divideScalar(n));
+  softLooks.forEach((look, i) => { axes(i); dists.push(need(look)); });
+  const softDists = round(dists, () => 0, (a, v, w) => a + v * w).map(([v, n]) => v / n);
+  const spare = Math.max(1, ...softDists.map((d, i) => dists[i] / d)); // never closer than it needs to be
+  // at any angle a (radians, 0 = the camera out along +z): where to be, where to look
+  return (a, outPos, outLook) => {
+    const f = ((((a / (Math.PI * 2)) % 1) + 1) % 1) * STEPS, i = Math.floor(f) % STEPS, j = (i + 1) % STEPS, k = f - Math.floor(f);
+    outLook.lerpVectors(softLooks[i], softLooks[j], k);
+    const d = (softDists[i] + (softDists[j] - softDists[i]) * k) * spare;
+    outPos.set(outLook.x + Math.sin(a) * cu * d, outLook.y + su * d, outLook.z + Math.cos(a) * cu * d);
+    return d;
+  };
+}
+
+// `view`: this screen, { fov (degrees, top to bottom), aspect (width / height) }.
+// `outline`: points all over the creature (stegoOutline), all of which stay on
+// the screen on the way round.
+export function planIntro(track, cfg, from, hold, view, outline) {
   const T = introTimes(cfg, hold);
   const m = track.marks, c = cfg.intro;
   const F = creatureFrame(track);
-  // the camera swings round a point between the head and the creature's
-  // middle, looking toward the head: an upright phone can't take in the whole
-  // length side-on, so the head sits low on the screen with the plated back
-  // and the coiled tail rising up behind it
+  // for the roar the camera is in front of the head, a little to one side, so
+  // the head is big and low on the screen with the plated back rising behind it
   const pivot = F.head.clone().lerp(F.mid, 0.35);
   const around = (deg, R, h) => {
     const d = F.axis.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(deg));
@@ -118,26 +180,48 @@ export function planIntro(track, cfg, from, hold) {
   const toward = (k, y) => F.head.clone().lerp(F.mid, k).setY(y);
   const S = F.size.z / 234; // (sized for the stegosaurus; scales with a longer creature)
   const pos = [
-    { t: 0, p: from.pos.clone() },
-    { t: T.hold, p: from.pos.clone(), still: true }, // holds still for the trap door
-    { t: T.roar0, p: around(c.arc, 82 * S, 29 * S) },   // up and round: the plates rise beside the head
-    { t: T.lower0, p: around(c.arc * 0.4, 62 * S, 21 * S) }, // pushing in while it roars
+    { t: T.roar0, p: around(14, 88 * S, 27 * S), still: true },
+    { t: T.lower0, p: around(6, 68 * S, 21 * S) }, // pushing in while it roars
     // in front of the head and a little to one side, looking at the mouth
     // with the vehicle in front of it
     { t: T.end, p: track.toWorld(m.start - 13, 5, 8.5) },
   ];
   const look = [
-    { t: 0, p: from.look.clone() },
-    { t: T.hold, p: from.look.clone(), still: true },
-    { t: T.roar0, p: toward(0.05, 6) },
-    { t: T.lower0, p: toward(0.02, 5) },
+    { t: T.roar0, p: toward(0.05, 8), still: true },
+    { t: T.lower0, p: toward(0.02, 7) },
     { t: T.end, p: track.toWorld(m.mouth - 3, 0, 3.2) },
   ];
+
+  // ---- once round the creature. The camera's angle round it goes from where
+  // the pick screen left it, a full turn, to where the roar is seen from. At
+  // the two ends it's close by the head; in between it's out on the big circle
+  // that fits the whole creature (`out` blends from one to the other).
+  const big = fitCircle(outline, view, cfg);
+  const angle = (p) => Math.atan2(p.x - F.mid.x, p.z - F.mid.z), radius = (p) => Math.hypot(p.x - F.mid.x, p.z - F.mid.z);
+  const a0 = angle(from.pos), r0 = radius(from.pos), r1 = radius(pos[0].p);
+  let da = angle(pos[0].p) - a0;
+  da -= Math.round(da / (Math.PI * 2)) * Math.PI * 2; // (the roar's angle is a few degrees off the start's)
+  const turn = Math.PI * 2 + da;
+  const EASE = 0.22; // speeds up over the first bit of the trip, slows down over the last
+  const along = (u) => (u < EASE ? (u * u) / (2 * EASE) : u > 1 - EASE ? 1 - EASE - (1 - u) ** 2 / (2 * EASE) : u - EASE / 2) / (1 - EASE);
+  const nearP = new THREE.Vector3(), nearL = new THREE.Vector3();
+  const circle = (t, outPos, outLook) => {
+    const u = THREE.MathUtils.clamp((t - T.fly0) / (T.roar0 - T.fly0), 0, 1);
+    const k = along(u), a = a0 + turn * k, out = smooth(0, 0.3, u) * (1 - smooth(0.74, 1, u));
+    const r = r0 + (r1 - r0) * k;
+    nearP.set(F.mid.x + Math.sin(a) * r, from.pos.y + (pos[0].p.y - from.pos.y) * k, F.mid.z + Math.cos(a) * r);
+    nearL.lerpVectors(from.look, look[0].p, k);
+    big(a, outPos, outLook);
+    outPos.lerpVectors(nearP, outPos, out);
+    outLook.lerpVectors(nearL, outLook, out);
+    return out;
+  };
   return {
     T,
     frame: F,
-    keys: { pos, look },
+    circle,
     cam(t, outPos, outLook) {
+      if (t < T.roar0) { circle(t, outPos, outLook); return outPos; } // (still while it holds)
       hermite(pos, t, outPos);
       hermite(look, t, outLook);
       // the ground shakes a little while it roars

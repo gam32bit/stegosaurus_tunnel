@@ -29,6 +29,29 @@
     #pips.drain i { transition: background .6s, border-color .6s, box-shadow .6s; }
     @keyframes pop { 0% { transform: scale(1.8); } 60% { transform: scale(.9); } 100% { transform: scale(1); } }
     @keyframes glow { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.15); filter: brightness(1.5); } }
+    /* the street light that starts the race: it swings down from the top of the
+       screen, and the lit lamp holds the number (main.js, the countdown). Its
+       size follows the screen's, so it stays clear of the vehicle either way up. */
+    #light { --lamp: min(22vw, 11.5vh); position: fixed; top: 0; left: 50%; z-index: 5; pointer-events: none;
+             display: flex; flex-direction: column; gap: calc(var(--lamp) * .12); margin-top: calc(var(--lamp) * .55 + env(safe-area-inset-top));
+             padding: calc(var(--lamp) * .16); border-radius: calc(var(--lamp) * .34);
+             background: #232838; border: calc(var(--lamp) * .06) solid #f7c531; box-shadow: 0 8px 26px rgba(0,0,0,.55);
+             transform: translate(-50%, -160%); visibility: hidden; transition: transform .35s ease-in, visibility 0s .35s; }
+    #light::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: calc(var(--lamp) * .12); height: 100vh;
+             transform: translateX(-50%); background: #f7c531; }
+    #light.show { transform: translate(-50%, 0); visibility: visible; transition: transform .5s cubic-bezier(.3,1.35,.5,1); }
+    .lamp { width: var(--lamp); height: var(--lamp); border-radius: 50%; display: grid; place-items: center;
+            box-shadow: inset 0 calc(var(--lamp) * .08) calc(var(--lamp) * .12) rgba(0,0,0,.5); }
+    .lamp b { font-size: calc(var(--lamp) * .72); font-weight: 900; line-height: 1; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.35); }
+    .lamp.red { background: #4a1a20; } .lamp.yellow { background: #4a3c14; } .lamp.green { background: #143f26; }
+    .lamp.on { animation: pop .4s ease-out; }
+    .lamp.on.again { animation-name: popagain; } /* (a second name, so the same lamp can pop twice in a row) */
+    .lamp.red.on { background: #ff3b3b; box-shadow: 0 0 calc(var(--lamp) * .6) #ff3b3b; }
+    .lamp.yellow.on { background: #ffc21f; box-shadow: 0 0 calc(var(--lamp) * .6) #ffc21f; }
+    .lamp.green.on { background: #25d366; box-shadow: 0 0 calc(var(--lamp) * .9) #25d366; }
+    .lamp.green b { font-size: calc(var(--lamp) * .42); }
+    @keyframes popagain { 0% { transform: scale(1.8); } 60% { transform: scale(.9); } 100% { transform: scale(1); } }
+    #light.show ~ #pips { visibility: hidden; } /* they share the top of the screen */
     .round { position: fixed; border: none; border-radius: 50%; padding: 0; cursor: pointer;
              background: rgba(255,255,255,.92); box-shadow: 0 3px 14px rgba(0,0,0,.4); }
     /* the two finish buttons: ride again (arrow) and pick again (a picture of both vehicles) */
@@ -61,7 +84,9 @@
     @keyframes pickpop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
     @keyframes pickflash { from { transform: scale(1); } to { transform: scale(1.08); } } /* size only: cheap to animate */
     body[data-mode="pick"] #pips, body[data-mode="intro"] #pips, body[data-mode="swoop"] #pips,
-    body[data-mode="pick"] #restart, body[data-mode="intro"] #restart, body[data-mode="swoop"] #restart { display: none; }
+    body[data-mode="count"] #pips,
+    body[data-mode="pick"] #restart, body[data-mode="intro"] #restart, body[data-mode="swoop"] #restart,
+    body[data-mode="count"] #restart { display: none; }
     #restart { top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
                width: 44px; height: 44px; opacity: .8; }
     #debug { position: fixed; bottom: calc(70px + env(safe-area-inset-bottom)); left: 12px; display: none;
@@ -71,6 +96,7 @@
 </head>
 <body>
   <div id="hint">tap tap tap to go! &nbsp;·&nbsp; tap a side to turn</div>
+  <div id="light" aria-hidden="true"><div class="lamp red"><b></b></div><div class="lamp yellow"><b></b></div><div class="lamp green"><b></b></div></div>
   <div id="pips"><i></i><i></i><i></i></div>
   <div id="picked"><small>You selected</small><b></b></div>
   <button id="again" class="round" aria-label="Ride again">

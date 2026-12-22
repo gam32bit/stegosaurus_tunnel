@@ -102,6 +102,27 @@ if (only === 'all' || only === 'skip') {
   await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'ready' && n++ < 600) g.advance(1 / 60, { render: false }); g.render(); });
   check('…and is ready soon after', (await page.evaluate(() => window.__game.state)) === 'ready');
   await shot('s02-skipped-ready');
+  // …and from the far side of the big circle, hundreds of meters off: it cuts
+  // to the head, then swoops, never rushing through the creature
+  await page.goto(url + '?freeze');
+  await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
+  await adv(0.3);
+  await page.mouse.click(90, 500);
+  await adv(1.32);
+  await toIntroT((await times()).fly0 + 4);
+  await page.evaluate(() => document.getElementById('picked').style.setProperty('display', 'none'));
+  const start = () => page.evaluate(() => { const g = window.__game; return g.camera.position.distanceTo(g.rider.pos); });
+  const far = await start();
+  await page.evaluate(() => window.__game.tap());
+  await adv(1 / 60);
+  const near = [await start()];
+  await shot('s03-far-skip-cut');
+  await adv(0.2); near.push(await start());
+  await shot('s04-far-skip-swooping');
+  await adv(0.3); near.push(await start());
+  check('a skip from far out cuts to the head, then swoops', far > 200 && near.every((d) => d < 40), `from ${far.toFixed(0)} m to ${near.map((d) => d.toFixed(0)).join(', ')} m`);
+  const lens = await page.evaluate(() => { const g = window.__game; return [g.camera.near, g.stego.wagging]; });
+  check('…with the ride\'s lens back, and the tail still', lens[0] === 0.08 && lens[1] === false, JSON.stringify(lens));
 }
 
 if (only === 'all' || only === 'finish') {

@@ -1,22 +1,27 @@
 # Devlog
 
 ## Now
-_Updated 2026-12-20_
+_Updated 2026-12-22_
 
-- **Works:** the stegosaurus is built only from real, full-size tiles, in the
-  rainbow colors of the real build. The default size ("big", two tiles to each
-  tunnel wall) has broad pointed plates, a long head with eyes, a beak and
-  nostrils, and thick legs: 2,017 tiles. Add `?size=bigger` or `?size=biggest`
-  to the address to try three tiles to a wall. Tests pass at every size.
-  Review page: https://claude.ai/artifact/BCrSWTY3NXwWxiabo9Ei5X (private).
-- **Not yet tried on the phone:** today's detail at big (1,887 tiles ran
-  smoothly; this is 2,017), and bigger (2,446) and biggest (3,663) at all.
-- **Waiting on Joseph:** which size is the default; whether the head reads as
-  a head from the side; diamond or flat eyes at big; whether he wants the
-  two-and-a-half-loop tail back at big (it was dropped from the sizes).
-- **Next:** his phone fps at each size and those calls. Then whether gates
-  and walls should be full-size tiles too (asked twice, no answer yet), his
-  voice memos, then phase 4, the centipede.
+- **Works:** the whole stegosaurus game, start to finish, at the size Joseph
+  chose ("bigger"). Pick the car or train; the camera circles the whole
+  creature while it wags its tail; it roars; a street light counts 3, 2, 1, GO;
+  he races through gates and big-tile walls (vroom's crash sound) and out the
+  tail. The red toy train's own song plays from the first tap after green to
+  the finish line. All tests pass.
+- **Not yet checked:** nobody has listened to the cleaned-up song, the beeps or
+  the overall mix, and the phone's frame rate at "bigger" isn't known.
+- **It still needs the computer on.** Joseph means to put it on GitHub Pages.
+  The built game is tested at that kind of address. Publish only `dist/`
+  (Dylan's name is in the notes and review pages), and listen to
+  `public/sounds/train-song.mp3` for background voices first.
+- **Waiting on Joseph:** start the song at the tune (skipping about 7 s of
+  whistles and bell)? Ride again straight to the street light (now a 17 s wait
+  for a 20 s ride)? Is 20 s long enough?
+- **Next:** those answers; publishing, with a home-screen icon, before
+  Christmas; then the new toys, photographed in `references/` (a yellow train
+  with a face, a blue-gray train, three little figures). He'll say what they're
+  for. The centipede hasn't been started, and the plan says to cut it first.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
@@ -157,3 +162,32 @@ compiled the first time a boost pad came into view, a possible mid-ride
 stutter, so main.js now compiles everything at load. 1,111 and then 1,887
 tiles ran smoothly on his phone; nothing bigger has been tried there.
 
+## 2026-12-22 — a full circle, a shorter tail, big walls, a song and a street light
+**The tail.** Joseph wanted it a little shorter so the intro could show all of
+it. One and a half loops is the shortest that works: at one, or one and a
+quarter, the drop is steeper than 15°, and two tighter loops ran into each
+other. The tip now points back toward the head, out in the open where the wag
+shows. The cost is the ride, 25 s down to 20.
+
+**The circle.** Phase 3 gave up on this because side-on the creature ran off an
+upright phone. It works now because the camera's distance is worked out for
+every angle from the creature's outline and the screen's shape (roughly 280–410 m
+upright), with the fog pushed back to match. Skipping from that far out would
+have flown through the dark and through the creature, so a far skip cuts to the
+head first.
+
+**The walls.** Full-size squares don't fit the A-frame, but it's nearly an equal-sided
+triangle, so nine triangles fill it, leaning back slightly to clear the
+ridge. The first burst threw a tile across the camera, because floor friction
+was braking tiles still on their way up. Gates still use small tiles; he only
+asked about the walls.
+
+**The song.** The toy repeats itself exactly every 19.017 s, so one round loops
+cleanly. The mp3 holds a little extra at each end and loops between two points
+inside it, because mp3s can add silence at their ends. It first started when
+the train was picked; Joseph wanted it only for the race, which is also where
+the countdown came from.
+
+**The street light** is drawn on the page, not in the 3D scene, so it stays big
+and clear of the vehicle either way up. Taps at the red light rev on the spot
+so mashing doesn't feel broken, and a finger still down on green sets off.
