@@ -233,3 +233,39 @@ export function barnTrack(cfg) {
   };
   return new Track({ length: marks.end, curvature, elevation, marks });
 }
+
+// The race track (see config.js, oval): a big ellipse, driven once round, turning
+// left all the way. He starts half way along one of its long sides, a little before
+// the line, and finishes as he comes back over it. Both long sides have a short
+// straight bit in the middle, so the start is as straight as the other levels', and
+// the two halves still meet. Past the finish he rolls on into a second lap.
+//   marks: mouth = just past the start line; lap = once round (m)
+export function ovalTrack(cfg) {
+  const o = cfg.oval, a = o.long, b = o.wide, before = o.straight * 0.44, after = o.straight - before;
+  // round the ellipse in tiny steps: how far along, and how sharply it bends there
+  const N = 4000, at = new Float64Array(N + 1), bend = new Float64Array(N + 1);
+  for (let i = 0, was = 0; i <= N; i++) {
+    const q = (i / N) * Math.PI * 2, fast = Math.hypot(a * Math.cos(q), b * Math.sin(q)); // (q = 0: the middle of a long side)
+    bend[i] = (a * b) / fast ** 3;
+    at[i] = i ? at[i - 1] + ((fast + was) / 2) * ((Math.PI * 2) / N) : 0;
+    was = fast;
+  }
+  const round = at[N], lap = round + 2 * o.straight;
+  const on = (d) => { // the bend, d meters round the ellipse
+    let lo = 0, hi = N;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (at[mid] <= d) lo = mid; else hi = mid; }
+    return bend[lo] + ((bend[hi] - bend[lo]) * (d - at[lo])) / (at[hi] - at[lo]);
+  };
+  const curvature = (s) => {
+    let d = ((s % lap) + lap) % lap;
+    if (d < after || d > lap - before) return 0;
+    d -= after;
+    if (d < round / 2) return on(d);
+    if (d < round / 2 + o.straight) return 0; // (the far side's straight bit)
+    return on(d - o.straight);
+  };
+  const marks = { start: 0, mouth: 14, line: o.line, lap };
+  marks.finish = marks.bodyEnd = lap + o.line;
+  marks.end = marks.finish + 50;
+  return new Track({ length: marks.end, curvature, marks });
+}

@@ -197,6 +197,46 @@ export const CFG = {
     cam: { turnSwing: 0, fogStart: 150, fogEnd: 700 },
   },
 
+  // ---- the race track: once round a big ellipse, against four toy horses (track.js
+  // draws the line, creatures/oval.js builds it, race.js runs the horses)
+  oval: {
+    tile: 4,                // magnet-tile size (as the others')
+    long: 98, wide: 58,     // the ellipse: from its middle to its far ends, and to its sides (m)
+    straight: 40,           // the straight bit in the middle of each long side (m)
+    line: 12,               // the start-and-finish line is this far in front of where he waits (m)
+    across: 4,              // how many tiles wide the road is
+    // where the gates and walls go (as course.checkpoints), and the boost pads. The
+    // second boost takes him past the last horse and over the line
+    checkpoints: [72, 114, 156, 286, 354, 422],
+    pads: [194, 464],
+    fenceSplay: 60,         // how far the fence of triangles leans out (degrees)
+    statue: { x: -19, z: 100, yaw: 135 }, // the tile horse on its stand: where (m left of and past the start), and
+                            // which way it faces (degrees; 180 = straight back at him)
+    // THE HORSES. They're there to be raced, not to beat him: how far each one is in
+    // front of him (+) or behind (−) goes by how far round HE is, so they wait if he
+    // stops, and HE ALWAYS WINS, however slowly he taps. Each gets overtaken once,
+    // one after another, the last of them in the second boost; one comes back at him.
+    horses: {
+      size: 2.7,            // how tall they are (m; the car's about 1.5)
+      stride: 4.6,          // meters to each bound of their gallop
+      bound: 0.42,          // …and how high it takes them (m)
+      jump: 4.7,            // how high they jump the walls (m)
+      most: 21,             // never further in front of him than this (m), so he can always see them
+      // color: its bridle and its blanket. lane: how far left of the middle of the road (m). grid: how far in front of him it
+      // lines up. gaps: [how far round he is (m), how far in front of him it is (m)], …
+      // after: where it pulls up at the finish, from where he stops
+      field: [
+        { color: 'blue', lane: -3.4, grid: 10, gaps: [[0, 12], [60, 13], [110, 7], [150, -5], [220, -14], [590, -16]], after: -9 },
+        { color: 'yellow', lane: 3.4, grid: 10, gaps: [[0, 13], [110, 15], [180, 9], [235, -5], [310, -15], [590, -20]], after: -10 },
+        { color: 'red', lane: -5.9, grid: 13, gaps: [[0, 16], [180, 17], [245, 8], [300, -4], [355, -5], [420, 9], [470, 8], [520, -5], [590, -12]], after: -15 },
+        { color: 'green', lane: 5.9, grid: 13, gaps: [[0, 18], [200, 19], [320, 15], [464, 18], [530, 11], [582, -2.5], [590, -3]], after: -16 },
+      ],
+    },
+    // the camera, where it differs from cam below: further back and higher, to see
+    // the horses either side of him
+    cam: { dist: 7.6, rise: 1.0, lookAhead: 6, turnSwing: 0, fogStart: 170, fogEnd: 700 },
+  },
+
   // ---- chase camera, kept INSIDE the tunnel
   cam: { dist: 4.9, height: 1.55, lookAhead: 4.5, lookUp: 0.6, follow: 0.4,
     fovPortrait: 72, fovLandscape: 60, damp: 6,
@@ -256,7 +296,7 @@ export const CFG = {
   // ---- the drivers
   characters: {
     // what the screen calls each of them when he picks them
-    names: { guy: 'GUY', baby: 'BABY', boy: 'BABY DYLAN' },
+    names: { guy: 'GUY', baby: 'BABY', boy: 'BABY DYLAN', dog: 'DOG' },
     walkSpeed: 1.7,         // how fast they walk (m/s; they're about 0.7 tall)
     stride: 0.2,            // meters per step
     waddle: 0.2,            // how far they rock from side to side as they walk (radians)
@@ -271,6 +311,8 @@ export const CFG = {
     glide: 1.1,             // …and to move on from one screen to the next
     settle: 0.6,            // taps on a screen that has only just appeared are ignored for this long,
                             // so a flurry of taps can't race through them all
+    wall: 6,                // the wall of magnet tiles behind them stands this far past the start line (m)…
+    wallDim: 0.62,          // …and this bright (1 = as bright as the creatures; lower = the characters stand out more)
   },
   who: {
     react: 1.5,             // the picked driver jumps for joy at least this long (longer if his line is)
@@ -283,17 +325,17 @@ export const CFG = {
     leave: 1.4,             // seconds for the trap doors to swallow the others while the
                             // chosen one rides its ring to the start line
   },
-  // the levels, in order. (One without `ready` would show as a "?" that shakes its
-  // head when he taps it: a place to keep for another one.)
+  // the levels, in order. card: the color behind the face on its card. (One without
+  // `ready` would show as a "?" that shakes its head when he taps it: a place to keep
+  // for another one.)
   levels: [
-    { id: 'stego', name: 'STEGOSAURUS', ready: true },
-    { id: 'barn', name: 'BARN', ready: true },
+    { id: 'stego', name: 'STEGOSAURUS', ready: true, card: '#ffd84a' },
+    { id: 'barn', name: 'BARN', ready: true, card: '#7fd0ff' },
+    { id: 'oval', name: 'RACE TRACK', ready: true, card: '#8fe07a' },
   ],
   level: {
-    hold: 1.0,              // seconds the picked level's name shows before the camera flies off
-    swap: 1.6,              // …and, if it's not the one standing there, how long that one takes to
-                            // sink into the floor and the new one to rise out of it (s)
-    deep: 72,               // how far down they go (m): deeper than the tallest of them stands
+    breakAfter: 0.45,       // seconds after he picks a level before the wall of tiles breaks apart…
+    hold: 2.2,              // …and before the camera flies off (so he sees the level through the falling tiles)
   },
 
   // ---- getting in: the driver walks up and hops in, then the light counts down.

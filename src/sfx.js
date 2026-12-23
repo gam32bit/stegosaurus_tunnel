@@ -14,9 +14,11 @@ export const CLIP_GROUPS = {
   boost: [],     // driving onto the rainbow pad
   roar: [],      // the creature: the intro's roar, and the happy one at the finish
   finish: [],    // out of the tail ("you did it!")
-  // the barn's animals, each as he drives past it and in the intro; the rooster
-  // is the barn's "roar"
-  cow: [], pig: [], sheep: [], horse: [], hen: [], duck: [], rooster: [],
+  // the farm: each as he drives past it and in the intro. The rooster is the barn's
+  // "roar", and the horse the race track's (the ones he races use it too)
+  cow: [], pig: [], horse: [], hen: [], farmer: [], rooster: [],
+  // the dog's lines, when he's picked and at the finish (the other drivers' are below)
+  'dog-start': [], 'dog-end': [],
 };
 export const CLIP_GAIN = 0.9;
 
@@ -29,7 +31,8 @@ export const CLIP_GAIN = 0.9;
 //                 (or `from`) and then goes round between loopStart and loopEnd
 //                 (seconds), exactly one round of the tune apart.
 //   <driver>-start, <driver>-end   what each driver says when he's picked, and
-//                 at the finish (made by `npm run sounds` from references/)
+//                 at the finish (made by `npm run sounds` from references/). The
+//                 dog's are clip groups, above; until he has some, he barks
 const CRASH = 'crash';
 export const SONGS = {
   train: { name: 'train-song', from: 0.2, loopStart: 0.2, loopEnd: 0.2 + 19.017143 },
@@ -90,11 +93,9 @@ export class Sfx {
     fetchClip(CRASH);
     for (const [toy, song] of Object.entries(SONGS)) // (it may have been asked for before it arrived)
       fetchClip(song.name).then(() => { if (this.songWanted === toy) this.songOn(toy); });
-    for (const who of DRIVERS) for (const moment of ['start', 'end'])
-      fetchClip(`${who}-${moment}`).then(() => {
-        const w = this.sayWanted;
-        if (w && w.who === who && w.moment === moment && this.ctx.currentTime - w.at < 1.5) this.say(who, moment);
-      });
+    // a driver's line that was asked for just before its recording arrived is said now
+    const late = (line) => { const w = this.sayWanted; if (w && line === `${w.who}-${w.moment}` && this.ctx.currentTime - w.at < 1.5) this.say(w.who, w.moment); };
+    for (const who of DRIVERS) for (const moment of ['start', 'end']) fetchClip(`${who}-${moment}`).then(() => late(`${who}-${moment}`));
     // the list `npm run sounds` wrote (none yet = stand-ins only)
     fetch('sounds/clips.json')
       .then((r) => (r.ok ? r.json() : {}))
@@ -103,22 +104,28 @@ export class Sfx {
         for (const [group, names] of Object.entries(list ?? {}))
           if (CLIP_GROUPS[group] && Array.isArray(names))
             for (const n of names) if (!CLIP_GROUPS[group].includes(n)) CLIP_GROUPS[group].push(n);
-        for (const name of Object.values(CLIP_GROUPS).flat()) fetchClip(name);
+        for (const [group, names] of Object.entries(CLIP_GROUPS)) for (const name of names) fetchClip(name).then(() => late(group));
       });
+  }
+
+  // a recording from the group, at random but never the same one twice running
+  // (null = none is ready)
+  _pick(group) {
+    const ready = (CLIP_GROUPS[group] ?? []).filter((n) => this.clips.has(n));
+    if (!ready.length) return null;
+    let pick = ready[(Math.random() * ready.length) | 0];
+    if (ready.length > 1 && pick === this.last[group]) pick = ready[(ready.indexOf(pick) + 1) % ready.length];
+    this.last[group] = pick;
+    return this.clips.get(pick);
   }
 
   // plays a random recorded clip from the group; false if none is ready.
   // If someone's already talking it stays quiet — or, with wait, it queues up
   // to speak right after them (the finish's "you did it!" after the roar).
   _group(group, wait = false) {
-    const ready = CLIP_GROUPS[group].filter((n) => this.clips.has(n));
-    if (!ready.length) return false;
-    const now = this.ctx.currentTime;
-    if (now < this.busyUntil && !wait) return true; // someone's already talking
-    let pick = ready[(Math.random() * ready.length) | 0];
-    if (ready.length > 1 && pick === this.last[group]) pick = ready[(ready.indexOf(pick) + 1) % ready.length];
-    this.last[group] = pick;
-    this._speak(this.clips.get(pick), group);
+    if (!CLIP_GROUPS[group].some((n) => this.clips.has(n))) return false;
+    if (this.ctx.currentTime < this.busyUntil && !wait) return true; // someone's already talking
+    this._speak(this._pick(group), group);
     return true;
   }
 
@@ -145,9 +152,19 @@ export class Sfx {
   // Returns how long it lasts (s), or 0 if there's no recording.
   say(who, moment) {
     if (!this._ensure()) return 0;
-    const buf = this.clips.get(`${who}-${moment}`);
+    const line = `${who}-${moment}`, buf = this._pick(line) ?? this.clips.get(line);
     this.sayWanted = null;
     if (moment === 'start') this.quiet();
+    if (!buf && CLIP_GROUPS[line]?.length === 0) { // the dog, before he has any recordings: he barks
+      this._hushAnimals();
+      const g = this.ctx.createGain(), at = Math.max(this.ctx.currentTime, this.busyUntil - 0.15);
+      g.connect(this.ctx.destination);
+      const dur = this._standIn(line, at, g);
+      this.busyUntil = this.animalsWait = at + dur + 0.3;
+      this.lastClip = { g, group: 'driver', until: this.busyUntil };
+      this.live.add(this.lastClip);
+      return dur;
+    }
     if (!buf) { this.sayWanted = { who, moment, at: this.ctx.currentTime }; return 0; }
     this._hushAnimals();
     this._speak(buf, 'driver');
@@ -164,7 +181,7 @@ export class Sfx {
     for (const c of this.live) {
       c.g.gain.cancelScheduledValues(t);
       c.g.gain.setTargetAtTime(0, t, 0.03);
-      try { c.src.stop(t + 0.15); } catch { /* already stopped */ }
+      try { c.src?.stop(t + 0.15); } catch { /* already stopped */ }
     }
     this.live.clear();
     this._hushAnimals();
@@ -660,25 +677,23 @@ export class Sfx {
     this._noise(t, dur, 0.12, 'lowpass', 700, 1, null, bus);
   }
 
-  // ---- the barn's animals ----
+  // ---- the farm: the barn's animals and farmer, and the race track's horses ----
   // One calls: a recording if there is one (public/sounds/cow-….mp3 and so on),
   // or the made-up stand-in below. They aren't voices that take turns: a moo never
   // makes a cheer wait, or the other way round. But they all hush while a driver
-  // says their line. loud: 0..1; happy = the finish. Returns how long it lasts (s).
-  animal(kind, { loud = 1, happy = false } = {}) {
+  // says their line. loud: 0..1; happy = the finish; by = who's calling, if it isn't
+  // the only one of its kind (each calls once at a time). Returns how long it lasts (s).
+  animal(kind, { loud = 1, happy = false, by = kind } = {}) {
     if (!this._ensure()) return 0;
-    const t = this.ctx.currentTime, was = this.calls.get(kind);
+    const t = this.ctx.currentTime, was = this.calls.get(by);
     if (t < this.animalsWait || (was && t < was.until)) return 0; // someone's talking, or it's still calling
     const g = this.ctx.createGain();
     g.connect(this.ctx.destination);
-    const ready = (CLIP_GROUPS[kind] ?? []).filter((n) => this.clips.has(n));
+    const buf = this._pick(kind);
     let dur;
-    if (ready.length) {
-      let pick = ready[(Math.random() * ready.length) | 0];
-      if (ready.length > 1 && pick === this.last[kind]) pick = ready[(ready.indexOf(pick) + 1) % ready.length];
-      this.last[kind] = pick;
+    if (buf) {
       const src = this.ctx.createBufferSource();
-      src.buffer = this.clips.get(pick);
+      src.buffer = buf;
       src.connect(g);
       src.start();
       dur = src.buffer.duration;
@@ -687,7 +702,7 @@ export class Sfx {
       g.gain.value = loud;
       dur = this._standIn(kind, t, g, happy ? 1.12 : 1);
     }
-    this.calls.set(kind, { g, until: t + dur });
+    this.calls.set(by, { g, until: t + dur });
     return dur;
   }
 
@@ -731,14 +746,19 @@ export class Sfx {
       for (const at of [0, 0.34]) { cry(at, [[0, 170], [0.1, 210], [0.24, 400]], 0.8, [[650, 3, 1], [1500, 5, 0.7]], { trem: [34, 0.9] }); this._noise(t + at, 0.16, 0.12, 'bandpass', 900, 2, null, out); }
       return 0.6;
     }
-    if (kind === 'sheep') return cry(0, [[0, 350], [0.2, 390], [1.05, 330]], 0.8, [[850, 3, 1], [1900, 5, 0.6]], { trem: [8.5, 0.85], vib: [8.5, 70], soft: 0.06 }); // "baa-a-a"
     if (kind === 'hen') { // "bok bok bok ba-GAWK"
       for (const at of [0, 0.17, 0.34]) cry(at, [[0, 460], [0.09, 330]], 0.6, [[1100, 2, 1]]);
       return cry(0.55, [[0, 480], [0.1, 960], [0.2, 900], [0.38, 560]], 0.7, [[1300, 2, 1], [2600, 4, 0.4]]);
     }
-    if (kind === 'duck') { // "quack quack quack"
-      [0, 0.24, 0.48].forEach((at, i) => cry(at, [[0, 300], [0.05, 270], [0.17, 190]], 0.95 - 0.15 * i, [[1050, 5, 1], [2400, 6, 0.9]]));
-      return 0.66;
+    if (kind === 'farmer') { // a whistle: "fwee-fwoo"
+      const lips = [[1700, 0.6, 1]];
+      cry(0, [[0, 1150], [0.16, 2100], [0.3, 2150]], 0.42, lips, { type: 'sine' });
+      return cry(0.38, [[0, 1500], [0.1, 1950], [0.42, 1050]], 0.42, lips, { type: 'sine' });
+    }
+    if (kind === 'dog-start' || kind === 'dog-end') { // "woof woof", and once more at the finish
+      const barks = kind === 'dog-start' ? [0, 0.32] : [0, 0.28, 0.62];
+      for (const at of barks) { cry(at, [[0, 210], [0.06, 430], [0.2, 170]], 1, [[520, 1.8, 1], [1250, 3, 0.6]], { trem: [55, 0.35], soft: 0.012 }); this._noise(t + at, 0.09, 0.14, 'bandpass', 800, 1.5, null, out); }
+      return barks.at(-1) + 0.2;
     }
     if (kind === 'horse') { // "neigh-eh-eh-eh", and a snort
       const end = cry(0, [[0, 620], [0.25, 1150], [0.7, 980], [1.5, 420]], 0.6, [[1300, 1.8, 1], [2700, 3, 0.5]], { trem: [12, 0.7], vib: [12, 160], soft: 0.08 });

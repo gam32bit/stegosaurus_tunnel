@@ -1,8 +1,11 @@
-# Stego
+# Stegosaurus Tunnel (the `stego` repo)
 
 A toddler tunnel-racing game (a Christmas 2026 gift for Dylan). The tunnels are
 living magnetic-tile creatures — a stegosaurus and a four-storey barn (Dylan's name for the centipede toy) —
-and he drives the blue car or the train in through the mouth and out the tail.
+and he drives the blue car or a train in through the mouth and out the tail. The third
+level is an open race track (an ellipse) against four toy horses, which he always wins.
+Built of tiles: the levels, the rooster on the barn and the horse statue. Not tiles: the
+toys copied from photos (`src/creatures/toys.js`).
 The approved plan lives at
 `~/.claude/plans/dreamy-snacking-panda-of-98d63bfc-4466-41f1-b126-23bea284b9cb.md`.
 
@@ -25,9 +28,9 @@ The approved plan lives at
   the phone.
 - `npm run smoke` — headless logic tests (track bounds, boost, checkpoints).
 - `npm run check` — everything: smoke plus the real game in a hidden browser
-  (about a minute and a half; it runs its parts side by side and prints one line for each).
+  (about two and a half minutes; it runs its parts side by side and prints one line for each).
 - `npm run build` — production build into `dist/`.
-- `npm run sounds` — voice memos in `recordings/<cheer|boost|roar|finish, or cow|pig|sheep|hen|duck|horse|rooster>/` →
+- `npm run sounds` — voice memos in `recordings/<cheer|boost|roar|finish, or cow|pig|hen|horse|farmer|rooster|dog-start|dog-end>/` →
   leveled mp3s + `clips.json` in `public/sounds/` (family voices: show Joseph
   the file list before staging any of them).
 - npm's default cache is read-only in the sandbox: use

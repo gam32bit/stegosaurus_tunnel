@@ -55,6 +55,7 @@ export class TunnelCam {
 
   // ride height for this vehicle: { height, lookUp }
   fit(v) { this.height = v.height; this.lookUp = v.lookUp; }
+  // (a level can lift it a bit more: cam.rise)
 
   // glide in from the camera's current place over `dur` seconds
   swoopFrom(look, dur) {
@@ -84,7 +85,7 @@ export class TunnelCam {
     // that much, so it runs down the middle of the tunnel instead
     this.bend += (this.track.curvature(rider.s) - this.bend) * k;
     const [leanCam, leanLook] = bendLean(this.bend, back + c.lookAhead, c);
-    this.track.toWorld(rider.s - back, this.lx + leanCam, this.height + this.boost * 0.12, this._pos);
+    this.track.toWorld(rider.s - back, this.lx + leanCam, this.height + (c.rise ?? 0) + this.boost * 0.12, this._pos);
     this.track.toWorld(rider.s + c.lookAhead, -rider.lane * 0.5 + leanLook, this.lookUp, this._look);
 
     // past the finish: swing round in front of the car and look back at it,

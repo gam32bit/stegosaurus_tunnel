@@ -5,9 +5,13 @@
 //   recordings/boost/    onto the rainbow pad           ("Go go go!", "Zoooom!")
 //   recordings/roar/     the creature's roars (the intro, and a happy one at the finish)
 //   recordings/finish/   out of the tail                ("You did it!")
-// and for the barn's animals, whoever's best at a moo:
-//   recordings/cow/  pig/  sheep/  hen/  duck/  horse/  rooster/   (the rooster is the
-//                        barn's roar: it crows in the intro and at the finish)
+// and for the farm, whoever's best at a moo:
+//   recordings/cow/  pig/  hen/  horse/  farmer/  rooster/   (the rooster is the barn's
+//                        roar: it crows in the intro and at the finish. The horse is in
+//                        the barn, and it's every horse at the race track)
+// and for the dog, when he's the driver:
+//   recordings/dog-start/   when he's picked
+//   recordings/dog-end/     when he's jumped out at the finish
 // (or start the file's name with the moment instead: "cheer go dylan.m4a").
 //
 // Each memo becomes one clip — or, if it has several takes with pauses
@@ -18,7 +22,7 @@
 // reads that list on its first tap. To drop a clip, delete its mp3 and run
 // this again. recordings/ itself never leaves this machine (.gitignore).
 //
-// The drivers' own lines (DRIVERS, below) are cut from the phone videos in
+// The other drivers' lines (DRIVERS, below) are cut from the phone videos in
 // references/ in the same way: one when he picks them (<name>-start.mp3), one
 // when they've jumped out at the finish (<name>-end.mp3). Only the sound is kept.
 //
@@ -28,8 +32,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'duck', 'horse', 'rooster'];
-const GROUPS = ['cheer', 'boost', 'roar', 'finish', ...ANIMALS];
+const ANIMALS = ['cow', 'pig', 'hen', 'horse', 'farmer', 'rooster'];
+const GROUPS = ['cheer', 'boost', 'roar', 'finish', ...ANIMALS, 'dog-start', 'dog-end'];
 const DRIVERS = {
   'guy-start': 'guy_start.mp4', 'guy-end': 'guuy_end.mp4',
   'baby-start': 'baby_start.mp4', 'baby-end': 'baby_finish.mp4',
@@ -64,8 +68,8 @@ const slug = (s) => s.toLowerCase().replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/
 function groupOf(rel) {
   const parts = rel.split(path.sep);
   if (parts.length > 1 && GROUPS.includes(parts[0].toLowerCase())) return parts[0].toLowerCase();
-  const first = path.basename(rel).toLowerCase().split(/[^a-z]+/)[0];
-  return GROUPS.includes(first) ? first : null;
+  const name = path.basename(rel).toLowerCase();
+  return GROUPS.find((g) => name.startsWith(g) && !/[a-z]/.test(name[g.length] ?? '')) ?? null;
 }
 
 function walk(dir, base = dir) {

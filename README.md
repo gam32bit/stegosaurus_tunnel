@@ -1,9 +1,10 @@
-# Stego
+# Stegosaurus Tunnel
 
 A tap-to-go racing game for a toddler: pick a driver and a toy car or train, and
-race through living creatures made of magnetic tiles: in the stegosaurus's mouth
-and out its tail, or up a ramp into the top window of a four-storey barn and down
-through its floors, past the animals, to the doors at the bottom. Built with three.js and Vite; plays in a phone browser.
+race through things built of magnetic tiles: in the stegosaurus's mouth and out its
+tail; up a ramp into the top window of a four-storey barn and down through its
+floors, past the toy animals, to the doors at the bottom; or once round a race
+track against four toy horses. Built with three.js and Vite; plays in a phone browser.
 
 ## Setup
 ```bash
@@ -19,22 +20,25 @@ npm run build    # static build into dist/
 npm run sounds   # voice memos in recordings/ → the game's sounds (see below)
 ```
 
-The screens go: title → who's driving (three drivers) → which vehicle (the blue
-car; the red, yellow and blue trains) → which level (the stegosaurus or the barn)
-→ the race. On each, a tap anywhere picks whatever is nearest.
+The screens go: title → who's driving (three people and a dog) → which vehicle (the
+blue car; the red, yellow and blue trains) → which level (the stegosaurus, the barn
+or the race track) → the race. On each, a tap anywhere picks whatever is nearest, and
+whatever the mouse or a finger touches gives a hop. A wall of tiles stands behind
+them, and breaks away once a level is picked.
 The creature then comes alive (the camera circles it while it wags its tail, it
 roars, and it lowers its head to let him in; at the barn the animals call, the
-rooster on the roof crows, and the drawbridge comes down); a tap skips that. The driver walks
+rooster on the roof crows, and the drawbridge comes down; at the race track the
+statue of a horse neighs, and the horses line up); a tap skips that. The driver walks
 up and hops in, a street light counts 3, 2, 1, and from green on, every tap drives.
 At the finish the driver jumps out and dances, and four buttons offer the same
 ride again, or another driver, vehicle or level. Extras while `npm run dev` is
 running:
 
-- `…/studio.html`: each vehicle and driver on its own, to turn and compare with
+- `…/studio.html`: each vehicle, driver and farm toy on its own, to turn and compare with
   the real toys (dev only, not in the build)
 - `?v=car`, `train` (the red one), `yellow` or `blue`: straight to the start line,
-  no screens, intro or first countdown; add `&who=guy`, `baby` or `boy`, and
-  `&level=barn` for the barn
+  no screens, intro or first countdown; add `&who=guy`, `baby`, `boy` or `dog`, and
+  `&level=barn` or `&level=oval` for the barn or the race track
 - `?screen=who`, `pick` or `level`: start on that screen
 - `?nointro`: ride again goes straight to the street light
 - `?debug`: frame rate and speed in the corner
@@ -42,6 +46,9 @@ running:
   size for that visit (1, 2 or 3 tiles to each tunnel wall; the default,
   `bigger`, is set by `size` in `src/config.js`). Combine with others:
   `?size=big&debug`
+
+The horses never win: they wait if he stops, and he passes the last of them just
+before the line. That's `oval.horses` in `src/config.js`.
 
 All the feel numbers (speed, taps, boost, steering, camera, sounds, the intro's
 timings) are in `src/config.js`, with a plain-language comment on each.
@@ -54,11 +61,13 @@ voices, and saved in `public/sounds/` with a `clips.json` list the game reads.
 Until a moment has clips, a made-up stand-in sound plays for it.
 `recordings/` itself is never committed.
 
-The barn's animals each have a folder too: `recordings/cow/`, `pig/`, `sheep/`,
-`hen/`, `duck/`, `horse/` and `rooster/` (the rooster crows in the intro and at the
-finish). An animal with several clips picks a different one each time.
+The farm has folders too: `recordings/cow/`, `pig/`, `hen/`, `horse/`, `farmer/` and
+`rooster/` (the rooster crows in the intro and at the finish; the horse is in the barn,
+and every horse at the race track). One with several clips picks a different one each
+time. The dog's lines go in `recordings/dog-start/` (when he's picked) and
+`recordings/dog-end/` (at the finish); until then he barks.
 
-The drivers' lines (`guy-start.mp3`, `guy-end.mp3` and so on: one when a driver is
+The other drivers' lines (`guy-start.mp3`, `guy-end.mp3` and so on: one when a driver is
 picked, one at the finish) are cut by the same command from the phone videos in
 `references/` named at the top of `scripts/sounds.mjs`.
 
@@ -69,8 +78,8 @@ toy, run `python3 scripts/song.py red <video>` or `… yellow <video>` (needs ff
 numpy and scipy); the times it cuts at are at the top of that script.
 
 ## Checks
-`npm run smoke` tests the driving rules and how both levels are built. `npm run check` runs those and everything
-else in about a minute and a half: it plays the whole game through its real buttons in a
+`npm run smoke` tests the driving rules, the horse race, and how all three levels are built. `npm run check` runs those and everything
+else in about two and a half minutes: it plays the whole game through its real buttons in a
 hidden browser, on a phone held upright and on its side, and saves a still of
 every screen. (It borrows Playwright and its browser from the sister project,
 `../vroom`; the scripts are in `scripts/stills/`.)

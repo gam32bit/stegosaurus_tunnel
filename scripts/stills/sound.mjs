@@ -219,6 +219,7 @@ if (part(7)) {
   await toLevel();
   await skipIntro(); // (tapping all the way through the intro and the countdown)
   check('still no song after the intro and the countdown, however much he taps', (await songs()).length === 0);
+  check('one crash so far: the wall of tiles breaking when he picked the level', (await crashes()) === 1, `${await crashes()}`);
   await page.evaluate(() => window.__game.tap());
   const s1 = await songs();
   check('the song starts with his first tap after green, looping one exact round of the tune', s1.length === 1 && Math.abs(s1[0].to - s1[0].from - 19.017143) < 1e-6 && s1[0].to < s1[0].secs, JSON.stringify(s1));
@@ -228,7 +229,7 @@ if (part(7)) {
   await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'finish' && n++ < 600) g.advance(1 / 60, { render: false }); });
   check('…and stops the moment he crosses it', (await songs())[0].stopped && (await page.evaluate(() => window.__game.rider.speed)) > 5);
   await adv(3);
-  check('each of the three walls plays the crash', (await crashes()) === 3, `${await crashes()} crashes`);
+  check('each of the three walls plays the crash', (await crashes()) === 4, `${await crashes() - 1} crashes on the way`);
   await page.evaluate(() => window.__game.rideAgain());
   await adv(3);
   await skipIntro();
@@ -242,7 +243,7 @@ if (part(7)) {
   await toLevel();
   await skipIntro();
   await drive();
-  check('the car rides without it (and still crashes through its walls)', (await songs()).length === 2 && (await crashes()) === 6, `${await crashes()} crashes in all`);
+  check('the car rides without it (and still crashes through its walls)', (await songs()).length === 2 && (await crashes()) === 8, `${await crashes()} crashes in all, two of them the wall of tiles as he picks the level`);
   check('no sound file is missing', missing.length === 0, missing.join(', '));
   await ctx.close();
 }
@@ -261,7 +262,7 @@ if (part(8)) {
     };
     S.stop = function (...a) { if (this.__n) this.__n.stopped = true; return stop.apply(this, a); };
   });
-  const said = (skip = 0) => page.evaluate((skip) => window.__said.slice(skip), skip);
+  const said = (skip = 0) => page.evaluate((skip) => window.__said.filter((c) => c.name !== 'crash').slice(skip), skip); // (all but the crashes: part 7 counts those)
   const names = async (skip) => (await said(skip)).map((c) => c.name).join(', ');
   await page.goto('http://localhost:5199/?freeze');
   await page.waitForFunction(() => window.__game);
@@ -297,27 +298,29 @@ if (part(8)) {
   check('ride again cuts it off', (await said(before))[0].stopped);
   await ctx.close();
 }
-// 9. the barn's animals: each one's made-up stand-in is worked out here without
+// 9. the farm, and the dog: each one's made-up stand-in is worked out here without
 // playing it, to see how loud and how long it is; then a pretend recording (a plain
 // tone) must take the cow's place, and nobody else's.
 if (part(9)) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });
   const page = await ctx.newPage();
   const clips = JSON.parse((await import('node:fs')).readFileSync(new URL('../../public/sounds/clips.json', import.meta.url), 'utf8'));
-  await page.route('**/sounds/clips.json', (r) => r.fulfill({ json: { ...clips, cow: ['cow-pretend'] } }));
+  await page.route('**/sounds/clips.json', (r) => r.fulfill({ json: { ...clips, cow: ['cow-pretend'], 'dog-start': ['dog-start-pretend'] } }));
   const tone = Buffer.alloc(44 + 2 * 44100 * 0.5); // half a second of an A, as a .wav
   tone.write('RIFF', 0); tone.writeUInt32LE(tone.length - 8, 4); tone.write('WAVEfmt ', 8); tone.writeUInt32LE(16, 16); tone.writeUInt16LE(1, 20); tone.writeUInt16LE(1, 22);
   tone.writeUInt32LE(44100, 24); tone.writeUInt32LE(88200, 28); tone.writeUInt16LE(2, 32); tone.writeUInt16LE(16, 34); tone.write('data', 36); tone.writeUInt32LE(tone.length - 44, 40);
   for (let i = 0; i < 22050; i++) tone.writeInt16LE(Math.round(8000 * Math.sin((i / 44100) * 440 * 2 * Math.PI)), 44 + 2 * i);
   await page.route('**/sounds/cow-pretend.mp3', (r) => r.fulfill({ contentType: 'audio/wav', body: tone }));
+  let send; const sent = new Promise((r) => { send = r; }); // (the dog's takes its time, to test a line that's asked for before it's in)
+  await page.route('**/sounds/dog-start-pretend.mp3', async (r) => { await sent; await r.fulfill({ contentType: 'audio/wav', body: tone }); });
   await page.goto('http://localhost:5199/?freeze&level=barn');
   await page.waitForFunction(() => window.__game);
   const heard = await page.evaluate(async () => {
     const g = window.__game, res = {}, level = (d) => { let sum = 0, n = 0, peak = 0, end = 0; for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); peak = Math.max(peak, a); if (a > 0.01) { end = i; sum += a * a; n++; } } return { db: 10 * Math.log10(sum / Math.max(1, n)), peak, secs: end / 44100 }; };
-    for (const kind of ['rooster', 'hen', 'pig', 'sheep', 'duck', 'cow', 'horse']) {
+    for (const kind of ['rooster', 'hen', 'pig', 'cow', 'horse', 'farmer', 'dog-start', 'dog-end']) {
       const s = Object.create(g.sfx);
-      Object.assign(s, { ctx: new OfflineAudioContext(1, 44100 * 3, 44100), calls: new Map(), clips: new Map(), last: {}, _ensure: () => true });
-      s.animal(kind);
+      Object.assign(s, { ctx: new OfflineAudioContext(1, 44100 * 3, 44100), calls: new Map(), clips: new Map(), last: {}, live: new Set(), busyUntil: 0, _ensure: () => true });
+      if (kind.startsWith('dog')) s.say('dog', kind.slice(4)); else s.animal(kind);
       res[kind] = level((await s.ctx.startRendering()).getChannelData(0));
     }
     return res;
@@ -336,6 +339,19 @@ if (part(9)) {
   });
   check("a recording takes the stand-in's place, just for that animal", who.made === 'pig' && who.calling === 'cow,pig', JSON.stringify(who));
   check('…an animal never keeps a cheer waiting, and all of them stop when he leaves', !who.busy && who.after === 0);
+  // the dog: with a recording that's still on its way, he says nothing yet, then says it
+  // as soon as it's in; and at the finish, where he has none, he barks
+  const dog = (what) => page.evaluate((what) => {
+    const s = window.__game.sfx;
+    if (!s.dogLog) { s.dogLog = []; const real = s._standIn, speak = s._speak; s._standIn = function (kind, ...a) { this.dogLog.push(`bark ${kind}`); return real.call(this, kind, ...a); }; s._speak = function (buf, ...a) { this.dogLog.push(`recording ${[...this.clips].find(([, b]) => b === buf)?.[0]}`); return speak.call(this, buf, ...a); }; }
+    if (what) s.say('dog', what);
+    return s.dogLog.join();
+  }, what);
+  const first = await dog('start');
+  send();
+  await page.waitForFunction(() => window.__game.sfx.dogLog.length > 0, null, { timeout: 5000 }).catch(() => {});
+  const then = await dog(), end = await dog('end');
+  check("the dog's own recording plays as soon as it's in, and he only barks where he has none", first === '' && then === 'recording dog-start-pretend' && end === `${then},bark dog-end`, JSON.stringify({ first, then, end }));
   await ctx.close();
 }
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');

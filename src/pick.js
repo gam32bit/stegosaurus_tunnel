@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { kit } from './tiles.js';
 import { makeRing, glowRing } from './spot.js';
-import { standBack, onScreen } from './stage.js';
+import { standBack, onScreen, pointingAt } from './stage.js';
 
 // The pick-a-vehicle screen. The four vehicles come up out of the floor in
-// front of the waiting creature, each slowly turning on a glowing ring, taking
-// turns to give a little "pick me!" hop. On a phone held upright they stand two
-// by two (the tall ones behind), on one lying on its side all in a row. His
-// driver stands among them, looking at whichever one hops.
+// front of the wall of tiles (backdrop.js), each slowly turning on a glowing ring.
+// Whichever one the pointer (or a finger) touches gives a little "pick me!" hop, and
+// his driver, who stands among them, looks at it. On a phone held upright they stand
+// two by two (the tall ones behind), on one lying on its side all in a row.
 //
 // Each stands on a little turntable of four magnet tiles inside its ring.
 // He taps one (a tap anywhere picks the nearest — no aiming needed). It shows
@@ -81,7 +81,7 @@ export class PickScreen {
     // tower higher, so it tips up more to keep the eyes in view
     this.lookUp = 2.1 + 2.2 * Math.max(0, (cfg.stego.across ?? 1) - 2);
     // the picking view: looking down on all four, as close as this screen
-    // allows while they turn, the creature's face above them
+    // allows while they turn
     const aim = new THREE.Vector3(), up = new THREE.Vector3(0, 0.56, -1).normalize(), low = new THREE.Vector3(0, 0.26, -1).normalize();
     this.view = (camera, pos, look) => {
       const upright = camera.aspect < 1;
@@ -113,7 +113,7 @@ export class PickScreen {
 
   // set the stage: every vehicle about to rise onto its spot, nobody chosen yet
   enter() {
-    Object.assign(this, { t: 0, chosen: null, reactT: 0, leaving: false, done: false, leaveT: 0, nextHop: 1.7, hopWho: 0 });
+    Object.assign(this, { t: 0, chosen: null, reactT: 0, leaving: false, done: false, leaveT: 0, over: null });
     for (const [name, sp] of Object.entries(this.spots)) {
       const v = this.vehicles[name];
       v.group.visible = true;
@@ -157,6 +157,10 @@ export class PickScreen {
     if (sp.fade <= 0) sp.stage.visible = false;
   }
 
+  // the floor he starts from is this high: the rings go on top (the race track's road
+  // runs right under the start line)
+  lift(y) { for (const sp of Object.values(this.spots)) sp.pos.y = sp.stage.position.y = y; }
+
   // a fresh ride without coming back here: no rings at the start line
   hide() { for (const sp of Object.values(this.spots)) sp.stage.visible = false; }
 
@@ -171,6 +175,17 @@ export class PickScreen {
     const near = dist - SPOT_S + this.cfg.board.from - 0.45, ahead = dist - SPOT_S + 1.2;
     const tip = Math.min(Math.atan((this.lookUp - H) / ahead), half - Math.atan(H / near) - 0.03);
     this.track.toWorld(1.2, 0, H + Math.tan(tip) * ahead, outLook);
+  }
+
+  // the pointer is here (pixels): the vehicle it has just come to gives a little hop
+  point(x, y, camera) {
+    if (this.leaving) return;
+    const on = ORDER.find((n) => pointingAt(camera, x, y, this.spots[n].pos, 1.0, 1.5)) ?? null;
+    if (on === this.over) return;
+    this.over = on;
+    if (!on || on === this.chosen) return;
+    this.vehicles[on].kick();
+    if (this.onHop && !this.chosen) this.onHop(on);
   }
 
   // the vehicle nearest to a tap (pixels)
@@ -210,12 +225,6 @@ export class PickScreen {
   update(dt, startPos, startYaw) {
     this.t += dt;
     if (this.chosen) this.reactT += dt;
-    if (!this.chosen && this.t > this.nextHop) { // "pick me!", taking turns
-      const name = ORDER[this.hopWho++ % ORDER.length];
-      this.vehicles[name].kick();
-      if (this.onHop) this.onHop(name);
-      this.nextHop = this.t + 1.4;
-    }
     const T = this.cfg.pick.leave;
     for (const [name, sp] of Object.entries(this.spots)) {
       const v = this.vehicles[name];

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { CFG } from './config.js';
-import { stegoTrack, barnTrack } from './track.js';
+import { stegoTrack, barnTrack, ovalTrack } from './track.js';
 import { buildStego } from './creatures/stego.js';
 import { buildBarn } from './creatures/barn.js';
+import { buildOval } from './creatures/oval.js';
 import { Rider, laneLimit } from './rider.js';
 import { makeCar } from './vehicles/car.js';
 import { makeTrain } from './vehicles/train.js';
@@ -11,6 +12,7 @@ import { makeBlue } from './vehicles/blue.js';
 import { LampRig } from './vehicles/lamps.js';
 import { CHARACTERS, Character } from './characters.js';
 import { StageCam } from './stage.js';
+import { Backdrop } from './backdrop.js';
 import { WhoScreen } from './who.js';
 import { PickScreen } from './pick.js';
 import { SpeedLines } from './speedlines.js';
@@ -19,13 +21,13 @@ import { TunnelCam } from './camera.js';
 import { Sfx } from './sfx.js';
 import { Sparkles } from './sparkles.js';
 import { planCourse, CourseBrain, Course } from './checkpoints.js';
-import { TileSet, place, PALETTE } from './tiles.js';
-import { planIntro, barnViews, IntroClock, restPose, RIDE_POSE, creatureFrame } from './intro.js';
+import { TileSet, place, kit, PALETTE } from './tiles.js';
+import { planIntro, barnViews, ovalViews, IntroClock, restPose, RIDE_POSE, creatureFrame } from './intro.js';
 
-// The game. The title, with the creature looking about behind it;
-// then he picks who's driving (who.js), what they drive (pick.js) and which
-// creature to ride through, which stands waiting all the while, head up and
-// mouth shut. Then it comes alive (intro.js): the camera flies all the way
+// The game. The title, with the stegosaurus looking about behind it; then, in front
+// of a wall of magnet tiles (backdrop.js), he picks who's driving (who.js), what they
+// drive (pick.js) and which level. The wall breaks apart, and there it is, waiting,
+// head up and mouth shut. Then it comes alive (intro.js): the camera flies all the way
 // round it while it wags its tail, it roars, a rainbow runs down its body, it
 // opens wide and lowers its head to the floor, and the camera swoops down behind
 // the vehicle. The driver walks up and hops in, and a street light counts down
@@ -34,10 +36,12 @@ import { planIntro, barnViews, IntroClock, restPose, RIDE_POSE, creatureFrame } 
 // confetti pops out of its spikes. Then four buttons: ride again, or pick another
 // driver, vehicle or level.
 //
-// There are two LEVELS, the stegosaurus and the barn (creatures/barn.js), each with
-// its own road, checkpoints and creature. "The creature" below is whichever one is
-// up: the barn has no head to lower, so it does its own thing in each of those
-// places — the rooster on its roof crows, its animals call, its drawbridge comes down.
+// There are three LEVELS: the stegosaurus, the barn (creatures/barn.js) and the race
+// track (creatures/oval.js), each with its own road, checkpoints and creature. "The
+// creature" below is whichever one is up. The barn and the race track have no head to
+// lower, so they do their own thing in each of those places: the rooster on the roof
+// crows, the farm calls, the drawbridge comes down; the statue neighs, the horses he's
+// about to race hop round to face the road.
 //
 // States: title → who → pick → level → intro → swoop → board → count → ready →
 // ride → finish. Every timed thing runs on the game's own clock (later()), so
@@ -45,8 +49,8 @@ import { planIntro, barnViews, IntroClock, restPose, RIDE_POSE, creatureFrame } 
 //
 // URL extras for grown-ups: ?debug (speed/fps overlay), ?auto (drives itself),
 // ?v=car, train, yellow or blue (straight to the start line in it, no screens, no
-// intro, no first countdown), ?who=guy, baby or boy (…with this driver),
-// ?level=barn (…on this level), ?screen=who, pick or level (start on that
+// intro, no first countdown), ?who=guy, baby, boy or dog (…with this driver),
+// ?level=barn or oval (…on this level), ?screen=who, pick or level (start on that
 // screen), ?s=200 (start partway along), ?nointro (ride again goes straight to the start line), ?freeze (no
 // clock — for test screenshots).
 const params = new URLSearchParams(location.search);
@@ -67,7 +71,7 @@ scene.add(sun);
 
 // the plain dark floor. It's cut into squares because it's so wide: as one piece,
 // rounding put it in front of the rings lying on it when seen from close by
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000, 40, 40), new THREE.MeshLambertMaterial({ color: 0x171a26 }));
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000, 40, 40), new THREE.MeshLambertMaterial({ color: 0x171a26, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 })); // (offset: always behind tiles that lie on it, however far off they're seen from)
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.01;
 scene.add(floor);
@@ -105,6 +109,7 @@ function addLevel(id, track, build, { at, cam = {}, views, cry }) {
 }
 addLevel('stego', stegoTrack(CFG), buildStego, { cry: (happy) => { sfx.roar(happy); } });
 addLevel('barn', barnTrack(CFG), buildBarn, { at: CFG.barn, cam: CFG.barn.cam, views: barnViews, cry: (happy) => sfx.animal('rooster', { happy }) });
+addLevel('oval', ovalTrack(CFG), buildOval, { at: CFG.oval, cam: CFG.oval.cam, views: () => ovalViews(CFG), cry: (happy) => sfx.animal('horse', { happy }) });
 let level, track, creature, items, brain, course; // the one that's up (useLevel sets them)
 
 const rider = new Rider(levels.stego.track, CFG, 0);
@@ -115,12 +120,14 @@ const speedLines = new SpeedLines(camera, CFG);
 const who = new WhoScreen(scene, levels.stego.track, people, CFG);
 const pick = new PickScreen(scene, levels.stego.track, vehicles, CFG);
 const stage = new StageCam(camera); // the camera on the screens before a race
-levels.barn.creature.onCall = (kind, loud) => sfx.animal(kind, { loud });
+const wall = new Backdrop(scene, levels.stego.track, { where: CFG.screens.wall, dim: CFG.screens.wallDim }); // …and what's behind them
+wall.onClick = () => sfx.click();
+for (const id of ['barn', 'oval']) levels[id].creature.onCall = (kind, loud, by) => sfx.animal(kind, { loud, by });
 
 function useLevel(id) {
   level = levels[id];
   ({ track, creature, items, brain, course } = level);
-  for (const l of Object.values(levels)) { l.group.visible = l === level; l.group.position.y = 0; l.group.updateMatrixWorld(true); }
+  for (const l of Object.values(levels)) l.group.visible = l === level && !wall.up; // (nothing pokes through the wall)
   // how far each vehicle may weave: the train is taller, and the stegosaurus's A-frame narrows upward
   for (const v of Object.values(vehicles)) v.maxLane = laneLimit(creature.shape.halfWidthAt, v.profile, CFG.maxLaneOffset);
   rider.track = track;
@@ -128,35 +135,14 @@ function useLevel(id) {
 }
 useLevel('stego');
 
-// Changing levels, in front of his eyes: the old creature sinks through the floor
-// (which hides anything below it) and the new one rises up out of it. Both hold
-// quite still meanwhile, so only their groups have to move.
-let swap = null; // { from: the level going, t }
+// Another level, behind the wall: as new, its creature waiting.
 function changeLevel(id) {
   if (id === level.id) return;
-  const from = level;
   useLevel(id);
   creature.calm();
   creature.pose(restPose(CFG));
-  creature.update(t, 0, 0);
   brain.reset();
   course.reset();
-  course.update(0, t);
-  from.group.visible = true;
-  swap = { from, t: 0 };
-  swapStep(0);
-  sfx.drop();
-}
-function swapStep(dt) {
-  const s = swap, D = CFG.level.swap;
-  s.t += dt;
-  const down = Math.min(1, s.t / (D * 0.5)), up = THREE.MathUtils.clamp((s.t / D - 0.42) / 0.58, 0, 1);
-  s.from.group.position.y = -CFG.level.deep * down * down;
-  level.group.position.y = -CFG.level.deep * (1 - up) ** 3;
-  if (s.t < D) return;
-  swap = null;
-  useLevel(level.id);
-  sfx.thud();
 }
 
 // ---- finish confetti: tiles popping out of the tail spikes -------------------
@@ -255,29 +241,50 @@ function drawPictures() {
     document.querySelector(id).src = renderer.domElement.toDataURL('image/png');
     for (const [o] of things) { scene.add(o.group); o.group.visible = false; }
   };
-  shoot([[people.guy, -0.52, 0, 0.25], [people.baby, 0, 0.12, 0], [people.boy, 0.52, 0, -0.25]], [0, 0.8, 3.3], [0, 0.37, 0], '#pickwho img');
+  shoot([[people.guy, -0.36, -0.35, 0.2], [people.boy, 0.36, -0.35, -0.2], [people.baby, -0.36, 0.4, 0.15], [people.dog, 0.36, 0.4, -0.15]], [0, 1.45, 3.2], [0, 0.36, 0], '#pickwho img');
   shoot([[vehicles.car, -0.8, 0.8, 0.7], [vehicles.train, 0.8, 0.8, -0.7], [vehicles.yellow, -0.75, -1.1, 0.6], [vehicles.blue, 0.75, -1.1, -0.6]],
     [0, 3.6, 6.6], [0, 0.62, 0], '#pickagain img');
-  // each level's creature, as it stands waiting: on its card, and half each on the finish button
-  const lens = new THREE.PerspectiveCamera(36, 4 / 3, NEAR_INTRO, 1200);
-  const both = document.createElement('canvas'), g = both.getContext('2d');
-  both.width = both.height = 256;
-  setFog(1);
-  renderer.setSize(640, 480, false);
-  ['stego', 'barn'].forEach((id, i) => {
-    useLevel(id);
+  // each level's face, on a plain color: on its card, and all of them on the finish
+  // button. Everything else goes: what's behind the face fades away into the color
+  const lens = new THREE.PerspectiveCamera(30, 1, 1, 600), eye = new THREE.Vector3(), at = new THREE.Vector3();
+  const all = document.createElement('canvas'), g = all.getContext('2d'), fogWas = scene.fog.color.clone();
+  all.width = all.height = 256;
+  g.fillStyle = '#eef1f6';
+  g.fillRect(0, 0, 256, 256);
+  renderer.setSize(480, 480, false);
+  floor.visible = false;
+  CFG.levels.filter((l) => levels[l.id]).forEach((l, i) => {
+    useLevel(l.id);
     creature.pose(restPose(CFG));
     creature.update(0, 0, 0);
-    if (id === 'stego') { titleView({ aspect: 1 }, lens.position, look); look.lerp(F.mid, 0.02).setY(9); }
-    else level.views(creature).picture(lens.position, look);
-    lens.lookAt(look);
+    course.update(0, 0);
+    setFog(1);
+    renderer.render(scene, lens); // (once whole, so everything in it is ready to draw when the wall breaks)
+    const face = creature.face(eye, at), hidden = [], clear = face.solid ? creature.sets.map((s) => [s.mesh, s.mesh.material, s.shape]) : [];
+    for (const [mesh, , shape] of clear) mesh.material = kit().solid[shape]; // (see-through tiles don't show up on a plain color)
+    if (face.only) level.group.traverse((o) => { if (o.isMesh && o.visible && !face.only.includes(o)) { o.visible = false; hidden.push(o); } });
+    scene.background.set(l.card);
+    scene.fog.color.set(l.card);
+    scene.fog.near = face.fog[0]; scene.fog.far = face.fog[1];
+    lens.position.copy(eye);
+    lens.lookAt(at);
     renderer.render(scene, lens);
-    document.querySelector(`.card[data-level="${id}"] img`).src = renderer.domElement.toDataURL('image/jpeg', 0.88);
-    g.drawImage(renderer.domElement, i ? 200 : 170, 0, 240, 480, i * 128, 0, 128, 256);
+    for (const o of hidden) o.visible = true;
+    for (const [mesh, was] of clear) mesh.material = was;
+    document.querySelector(`.card[data-level="${l.id}"] img`).src = renderer.domElement.toDataURL('image/jpeg', 0.9);
+    const [x, y] = [[70, 74], [186, 74], [128, 180]][i];
+    g.save();
+    g.beginPath(); g.arc(x, y, 60, 0, Math.PI * 2); g.clip();
+    g.drawImage(renderer.domElement, x - 60, y - 60, 120, 120);
+    g.restore();
   });
-  g.fillStyle = '#fff';
-  g.fillRect(124, 0, 8, 256);
-  document.querySelector('#picklevel img').src = both.toDataURL('image/png');
+  document.querySelector('#picklevel img').src = all.toDataURL('image/png');
+  scene.background.set(BG);
+  scene.fog.color.copy(fogWas);
+  floor.visible = true;
+  wall.build(0); // (drawn once now, so it doesn't stutter the first time it's seen)
+  renderer.render(scene, lens);
+  wall.clear();
   useLevel('stego');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 }
@@ -316,7 +323,12 @@ let hintShown = false, celebrated = false;
 // index.html shows and hides things by mode; `question` is the screen's heading
 const ui = (mode, question = '') => { document.body.dataset.mode = mode; heading(question); };
 const heading = (text) => { if (text) ask.textContent = text; ask.classList.toggle('show', !!text); };
-const enter = (name, question) => { state = name; since = t; ui(name, question); };
+const enter = (name, question) => {
+  state = name; since = t; ui(name, question);
+  // the wall of tiles is up behind the three pick screens: it clicks together while the
+  // camera comes down from the title, and is just there after a finish
+  if (name === 'title') wall.clear(); else wall.build(stage.arrived ? 0 : CFG.screens.fly * 0.9);
+};
 // it's been up long enough for taps to count, and the camera has got there
 const settled = () => t - since >= CFG.screens.settle && stage.arrived;
 
@@ -344,6 +356,7 @@ function resetRace() {
   celebrated = false;
   setFog(0);
   setNear(NEAR);
+  wall.clear();
   creature.calm();
   creature.pose(RIDE_POSE);
   rider.reset(Number(params.get('s')) || track.marks.start);
@@ -437,6 +450,17 @@ function titleView(camera, pos, lookAt) {
   // on a phone lying down, the letters are on the left and the creature on the right
   if (wide) lookAt.addScaledVector(out.crossVectors(UP, out).normalize(), -21 * SIZE);
 }
+// its name, in tiles: a word to a row
+['STEGO', 'SAURUS', 'TUNNEL'].forEach((word, r) => {
+  const row = document.createElement('span'), C = ['#ff3b4e', '#ff9a1f', '#f5c400', '#1fbf6b', '#2f7dff', '#9a5cd8'], R = [-6, 4, -3, 5, -4, 3];
+  [...word].forEach((letter, i) => {
+    const el = document.createElement('i'), n = r * 6 + i;
+    el.textContent = letter;
+    el.style.cssText = `--c: ${C[(i + 2 * r) % 6]}; --r: ${R[(i + r) % 6]}deg; --n: ${n}`;
+    row.append(el);
+  });
+  $('name').append(row);
+});
 let woke = -99; // when he tapped the title
 function toTitle() {
   resetRace();
@@ -486,10 +510,10 @@ function chooseWho(name) {
   if (who.choose(name, line)) bannerIn(driver.label, WHO_COLORS[name]);
   heading('');
 }
-const WHO_COLORS = { guy: '#3ddc97', baby: '#ffc928', boy: '#ff8a4d' };
+const WHO_COLORS = { guy: '#3ddc97', baby: '#ffc928', boy: '#ff8a4d', dog: '#4fb3ff' };
 
 // ---- which vehicle? ----------------------------------------------------------------
-// the four on their spots, the driver among them, the creature waiting behind
+// the four on their spots, the driver among them
 function toPick(fromWho = false) {
   if (!fromWho) {
     resetRace();
@@ -546,7 +570,7 @@ function setOff() {
 }
 
 // ---- which level? ------------------------------------------------------------------
-// the start line's view: his vehicle and driver, the creature waiting behind
+// the start line's view: his vehicle and driver, and (once the wall's gone) the creature waiting
 const startView = (camera, pos, lookAt) => pick.pose(camera, pos, lookAt);
 // everything ready to go but the driver, who stands waiting beside it
 function atStartLine() {
@@ -577,9 +601,10 @@ function chooseLevel(id) {
   sfx.next();
   bannerIn(wanted.name, '#3ddc97');
   driver.hop();
-  const swapping = id !== level.id;
-  changeLevel(id);
-  startIntro(CFG.level.hold + (swapping ? CFG.level.swap : 0), stage.look);
+  changeLevel(id); // (behind the wall)
+  pick.lift(creature.ringY ?? 0);
+  startIntro(CFG.level.hold, stage.look);
+  later(CFG.level.breakAfter, () => { if (state !== 'intro') return; wall.burst(); sfx.crash(); driver.hop(); });
 }
 for (const l of CFG.levels) {
   const b = document.createElement('button');
@@ -610,7 +635,7 @@ function introCue(cue) {
   else if (cue === 'wave') { creature.wave(t); sfx.shimmer(); }
   else if (cue === 'open') creature.wagEnd(t); // the tail settles as the head comes down
   else if (cue === 'thud') sfx.thud();
-  else if (cue === 'skip') { sfx.hush(); creature.calm(); bannerOut(); }
+  else if (cue === 'skip') { sfx.hush(); creature.calm(); bannerOut(); wall.clear(); }
   else if (cue === 'done') {
     creature.pose(RIDE_POSE);
     setFog(0);
@@ -755,6 +780,13 @@ onTap('zone', (e) => { // the whole screen is one button on these two: the neare
   if (state === 'who') chooseWho(who.nearest(e.clientX, e.clientY, camera));
   else if (state === 'pick') choose(pick.nearest(e.clientX, e.clientY, camera));
 });
+// whoever the pointer touches hops. (A phone has no pointer: there it's a finger, as it
+// lands or slides across them)
+for (const type of ['pointermove', 'pointerdown']) $('zone').addEventListener(type, (e) => {
+  if (!settled()) return;
+  if (state === 'who') who.point(e.clientX, e.clientY, camera);
+  else if (state === 'pick') pick.point(e.clientX, e.clientY, camera);
+});
 onTap('again', rideAgain);
 onTap('pickwho', () => toWho());
 onTap('pickagain', () => toPick());
@@ -774,6 +806,7 @@ function handle(ev) {
     setPips(ev.meter, color);
   } else if (ev.type === 'wall') {
     course.trigger(ev, t, rider.speed, fwd);
+    creature.smashed?.(ev.item.s);
     sfx.crash();
     setTimeout(() => sfx.cheer(), 320);
     cam.shake(CFG.course.smashShake);
@@ -803,8 +836,10 @@ function tick(dt) {
   controls.update(dt);
   runTimers();
   const auto = params.has('auto');
-  if (swap) swapStep(dt);
-  if (!swap) course.update(dt, t);
+  wall.update(dt);
+  // nothing behind the wall can be seen, so it isn't drawn, and holds still
+  const seen = level.group.visible = !(wall.up && stage.arrived);
+  if (seen) course.update(dt, t);
 
   if (BEFORE.has(state)) {
     if (state === 'title' || state === 'who') titleHead();
@@ -845,13 +880,15 @@ function tick(dt) {
       if (state === 'swoop' && !cam.swooping) { bannerOut(); startBoarding(); }
     }
     for (const p of Object.values(people)) if (p.group.visible) p.update(dt);
-    if (!swap) creature.update(t, rider.s, rider.boostK);
+    if (seen) { creature.run?.(dt, t, rider, false); creature.update(t, rider.s, rider.boostK); }
     speedLines.update(dt, 0);
     sparkles.update(dt);
     confetti.update(dt);
     rig.update();
     return;
   }
+  // (the race track's horses are off as soon as the light is green, or he's under way)
+  creature.run?.(dt, t, rider, state !== 'count');
   creature.update(t, rider.s, rider.boostK);
 
   // taps drive only once the ride is under way: a finger still down from
@@ -913,7 +950,7 @@ window.__game = {
   get course() { return course; },
   stego: levels.stego.creature,
   useLevel, changeLevel,
-  get swapping() { return swap !== null; },
+  wall,
   get maxLane() { return ride.maxLane; },
   get vehicle() { return ride.name; },
   get driver() { return driver; },

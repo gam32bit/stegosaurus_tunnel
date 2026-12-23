@@ -57,6 +57,18 @@ export function standBack(camera, points, aim, back, { drop = 0, fill = 0.96 } =
   return d;
 }
 
+// is the pointer (pixels) on something standing at `foot`, `half` wide either side
+// of its middle and `tall` high?
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _r = new THREE.Vector3();
+export function pointingAt(camera, x, y, foot, half, tall) {
+  _r.setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(half);
+  onScreen(camera, _a.copy(foot), _a);
+  onScreen(camera, _b.copy(foot).setY(foot.y + tall), _b);
+  const top = Math.min(_a.y, _b.y), low = Math.max(_a.y, _b.y), mid = (_a.x + _b.x) / 2;
+  const wide = Math.abs(onScreen(camera, _b.copy(foot).add(_r), _b).x - _a.x);
+  return Math.abs(x - mid) <= wide && y >= top - 4 && y <= low + wide * 0.4;
+}
+
 // where a world point is on the screen, in pixels from the top left
 export function onScreen(camera, point, out = new THREE.Vector3()) {
   out.copy(point).project(camera);

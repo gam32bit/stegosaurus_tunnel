@@ -193,7 +193,7 @@ export class Course {
           map: chevronArt(), transparent: true, depthWrite: false,
           blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         });
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * b * 0.86, 3.4), mat);
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2 * (shape.pad ?? b) * 0.86, 3.4), mat);
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.y = 0.07;
         mesh.renderOrder = 2;

@@ -182,14 +182,25 @@ export function stegoViews(track) {
 }
 
 // The barn's: up level with the roof, in front, for the rooster on top of it to
-// crow. `picture` is the view on the level's card.
+// crow.
 export function barnViews({ plan: P }) {
   const v = (x, y, z) => new THREE.Vector3(x, y, P.front + z);
   return {
     frame: { mid: v(0, P.ridge / 2, P.Z / 2) },
     roar: { pos: v(46, 40, -78), look: v(0, 42, 4) },
     roarIn: { pos: v(17, 56, -36), look: v(0, P.ridge + 5, 6) },
-    picture(pos, look) { pos.copy(v(92, 40, -84)); look.copy(v(6, 25, 38)); },
+  };
+}
+
+// The race track's: in front of the statue, looking up at its face.
+export function ovalViews(cfg) {
+  const { x, z } = cfg.oval.statue, v = (dx, y, dz) => new THREE.Vector3(x + dx, y, z + dz);
+  return {
+    frame: { mid: new THREE.Vector3(cfg.oval.wide, 0, 0), back: 0.7, turned: [0.3, 0.68, 0.92] },
+    roar: { pos: v(0, 15, -60), look: v(3, 14, -2) },
+    roarIn: { pos: v(3, 19, -44), look: v(4, 18, -5) },
+    // …and back to him under the arch, between the horses
+    home: { when: 0.62, pos: new THREE.Vector3(0, 6.5, cfg.oval.line + 8), look: new THREE.Vector3(-3, 5, cfg.oval.line + 60) },
   };
 }
 
@@ -198,7 +209,8 @@ export function barnViews({ plan: P }) {
 // the screen on the way round.
 // `views`: where the camera stands for the roar and as the way in comes down, and
 // which way round the creature is: worked out from the track for the stegosaurus
-// (stegoViews), or a level's own (barnViews).
+// (stegoViews), or a level's own (barnViews, ovalViews). `home`, if there is one, is
+// somewhere to go by on the way back to him (when: how far through that, 0..1).
 export function planIntro(track, cfg, from, hold, view, outline, views = stegoViews(track)) {
   const T = introTimes(cfg, hold);
   const F = views.frame;
@@ -215,6 +227,8 @@ export function planIntro(track, cfg, from, hold, view, outline, views = stegoVi
     { t: T.end, p: track.toWorld(track.marks.mouth - 3, 0, 3.2) },
   ];
 
+  if (views.home) for (const [list, p] of [[pos, views.home.pos], [look, views.home.look]]) list.splice(2, 0, { t: T.lower0 + (T.end - T.lower0) * views.home.when, p });
+
   // ---- once round the creature. The camera's angle round it goes from where
   // the pick screen left it, a full turn, to where the roar is seen from. At
   // the two ends it's close by the head; in between it's out on the big circle
@@ -227,16 +241,22 @@ export function planIntro(track, cfg, from, hold, view, outline, views = stegoVi
   const turn = Math.PI * 2 + da;
   const EASE = 0.22; // speeds up over the first bit of the trip, slows down over the last
   const along = (u) => (u < EASE ? (u * u) / (2 * EASE) : u > 1 - EASE ? 1 - EASE - (1 - u) ** 2 / (2 * EASE) : u - EASE / 2) / (1 - EASE);
+  // when it's all the way out, and when it starts back in (0..1 of the trip). turned:
+  // …and if it turns its head at times of its own, when it's done turning to the middle
+  // of the creature, and when it starts and finishes turning to where the roar will be
+  const { away = 0.3, back = 0.74, turned = null } = F;
+  // (from the start line it looks at something close by: the same way, but as far off as the rest)
+  const ahead = from.look.clone().sub(from.pos).setLength(80).add(from.pos);
   const nearP = new THREE.Vector3(), nearL = new THREE.Vector3();
   const circle = (t, outPos, outLook) => {
     const u = THREE.MathUtils.clamp((t - T.fly0) / (T.roar0 - T.fly0), 0, 1);
-    const k = along(u), a = a0 + turn * k, out = smooth(0, 0.3, u) * (1 - smooth(0.74, 1, u));
+    const k = along(u), a = a0 + turn * k, out = smooth(0, away, u) * (1 - smooth(back, 1, u));
     const r = r0 + (r1 - r0) * k;
     nearP.set(F.mid.x + Math.sin(a) * r, from.pos.y + (pos[0].p.y - from.pos.y) * k, F.mid.z + Math.cos(a) * r);
-    nearL.lerpVectors(from.look, look[0].p, k);
+    if (turned) nearL.copy(u < 0.5 ? ahead : look[0].p); else nearL.lerpVectors(from.look, look[0].p, k);
     big(a, outPos, outLook);
     outPos.lerpVectors(nearP, outPos, out);
-    outLook.lerpVectors(nearL, outLook, out);
+    outLook.lerpVectors(nearL, outLook, turned ? smooth(0, turned[0], u) * (1 - smooth(turned[1], turned[2], u)) : out);
     return out;
   };
   return {

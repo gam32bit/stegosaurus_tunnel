@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0c0e15" />
   <link rel="icon" href="data:," />
-  <title>Stego</title>
+  <title>Stegosaurus Tunnel</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0e15; overscroll-behavior: none; }
     body { touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
@@ -62,22 +62,21 @@
     #pips, #restart { visibility: hidden; }
     body[data-mode="ride"] #pips, body[data-mode="ride"] #restart { visibility: visible; }
 
-    /* the title: STEGO in magnet tiles and a big play button; the whole screen is the button */
+    /* the title: STEGO SAURUS TUNNEL in magnet tiles, a word to a row (the "rows" of
+       STEGOSAURUS split in two so its letters can be big), and a big play button; the
+       whole screen is the button */
     #title { position: fixed; inset: 0; width: 100%; height: 100%; border: none; padding: 0; margin: 0; background: transparent; cursor: pointer;
              font: inherit; }
-    #name { --s: min(17.4vw, 24vh); position: absolute; left: 0; right: 0; top: calc(9vh + env(safe-area-inset-top));
-            display: flex; justify-content: center; gap: calc(var(--s) * .05); }
+    #name { --s: min(14.6vw, 10.4vh); position: absolute; left: 0; right: 0; top: calc(5.5vh + env(safe-area-inset-top));
+            display: grid; gap: calc(var(--s) * .1); }
+    #name span { display: flex; justify-content: center; gap: calc(var(--s) * .05); }
     #name i { width: var(--s); height: var(--s); box-sizing: border-box; border-radius: calc(var(--s) * .13); display: grid; place-items: center;
               font-style: normal; font-weight: 900; font-size: calc(var(--s) * .74); line-height: 1; color: #fff;
               text-shadow: 0 calc(var(--s) * .035) 0 rgba(0,0,0,.28);
               background: linear-gradient(135deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%) var(--c); border: calc(var(--s) * .065) solid rgba(255,255,255,.94);
               box-shadow: 0 calc(var(--s) * .07) calc(var(--s) * .26) rgba(0,0,0,.5), inset 0 0 calc(var(--s) * .16) rgba(0,0,0,.22);
-              animation: drop .7s cubic-bezier(.3,1.5,.5,1) both, sway 3.2s ease-in-out infinite alternate; }
-    #name i:nth-child(1) { --c: #ff3b4e; --r: -6deg; animation-delay: .1s, .9s; }
-    #name i:nth-child(2) { --c: #ff9a1f; --r: 4deg; animation-delay: .2s, .4s; }
-    #name i:nth-child(3) { --c: #f5c400; --r: -3deg; animation-delay: .3s, 1.3s; }
-    #name i:nth-child(4) { --c: #1fbf6b; --r: 5deg; animation-delay: .4s, .1s; }
-    #name i:nth-child(5) { --c: #2f7dff; --r: -4deg; animation-delay: .5s, .7s; }
+              animation: drop .7s cubic-bezier(.3,1.5,.5,1) both, sway 3.2s ease-in-out infinite alternate;
+              animation-delay: calc(.1s + var(--n) * .045s), calc(var(--n) * -.77s); } /* (--n: which letter it is; main.js writes them) */
     @keyframes drop { from { translate: 0 -60vh; } to { translate: 0 0; } }
     @keyframes sway { from { transform: rotate(calc(var(--r) * .4)); } to { transform: rotate(var(--r)) translateY(6%); } }
     #play { position: absolute; left: 50%; bottom: calc(8vh + env(safe-area-inset-bottom)); width: min(34vw, 30vh); aspect-ratio: 1; margin-left: calc(min(34vw, 30vh) / -2);
@@ -107,16 +106,18 @@
     @keyframes pickpop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
     @keyframes pickflash { from { transform: scale(1); } to { transform: scale(1.06); } } /* size only: cheap to animate */
 
-    /* the levels: big picture cards, one above the other, or side by side on a phone lying down */
-    #levels { position: fixed; left: 0; right: 0; top: calc(17vh + env(safe-area-inset-top)); justify-content: center; align-items: center;
-              flex-direction: column; gap: 2.4vh; pointer-events: none; }
-    .card { --w: min(74vw, 34vh); pointer-events: auto; width: var(--w); padding: 0; border: calc(var(--w) * .022) solid #fff; border-radius: calc(var(--w) * .07); overflow: hidden;
-            background: #fff; cursor: pointer; font: inherit; color: #1d2230; box-shadow: 0 8px 28px rgba(0,0,0,.55);
+    /* the levels: a card with each one's face. Two and one on a phone held upright, all
+       in a row on one lying down */
+    #levels { position: fixed; left: 0; right: 0; top: calc(16vh + env(safe-area-inset-top)); justify-content: center; align-content: start;
+              flex-wrap: wrap; gap: 1.8vh 4vw; pointer-events: none; }
+    .card { --w: min(42vw, 23vh); pointer-events: auto; width: var(--w); padding: 0; border: calc(var(--w) * .032) solid #fff; border-radius: calc(var(--w) * .1); overflow: hidden;
+            box-sizing: border-box; background: #fff; cursor: pointer; font: inherit; color: #1d2230; box-shadow: 0 8px 28px rgba(0,0,0,.55);
             animation: cardin .5s cubic-bezier(.3,1.5,.5,1) both; }
-    .card img { display: block; width: 100%; height: calc(var(--w) * .6); object-fit: cover; }
-    .card b { display: block; background: #fff; padding: .28em 0 .34em; font-size: calc(var(--w) * .092); font-weight: 900; letter-spacing: .03em; line-height: 1; }
-    .card.soon { background: #aab2c8; --w: min(52vw, 27vh); animation-delay: .12s; }
-    .card.soon i { display: grid; place-items: center; height: calc(var(--w) * .5); font-style: normal; font-size: calc(var(--w) * .4); font-weight: 900; color: #6d7694;
+    .card:nth-child(2) { animation-delay: .1s; } .card:nth-child(3) { animation-delay: .2s; }
+    .card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+    .card b { display: block; background: #fff; padding: .3em 0 .36em; font-size: calc(var(--w) * .112); font-weight: 900; letter-spacing: .02em; line-height: 1; }
+    .card.soon { background: #aab2c8;  }
+    .card.soon i { display: grid; place-items: center; aspect-ratio: 1; font-style: normal; font-size: calc(var(--w) * .4); font-weight: 900; color: #6d7694;
                    background: repeating-linear-gradient(45deg, #20263a 0 14px, #262d44 14px 28px); }
     .card.soon b { background: #aab2c8; }
     .card.soon.no { animation: no .45s ease-in-out; }
@@ -135,14 +136,13 @@
     #menu img { width: 100%; height: 100%; display: block; object-fit: cover; }
     #again svg, #restart svg { width: 60%; height: 60%; }
     @media (orientation: landscape) {
-      #name { --s: min(9.4vw, 24vh); right: 46%; top: 20vh; }
-      #play { left: 27%; bottom: 13vh; }
+      #name { --s: min(7.7vw, 16vh); right: 46%; top: 7vh; }
+      #play { left: 27%; bottom: 7vh; width: min(20vw, 27vh); margin-left: calc(min(20vw, 27vh) / -2); }
       /* two buttons in each corner, the party between them */
       #menu { justify-content: flex-start; padding: 0 calc(3vw + env(safe-area-inset-right)) 0 calc(3vw + env(safe-area-inset-left)); }
       #pickwho { margin-right: auto; }
-      #levels { flex-direction: row; gap: 4vw; top: calc(20vh + env(safe-area-inset-top)); }
-      .card { --w: min(38vw, 58vh); }
-      .card.soon { --w: min(28vw, 40vh); }
+      #levels { gap: 3vw; top: calc(22vh + env(safe-area-inset-top)); }
+      .card { --w: min(27vw, 41vh); }
     }
     #restart { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
                width: 44px; height: 44px; opacity: .8; }
@@ -157,7 +157,7 @@
   <div id="pips"><i></i><i></i><i></i></div>
   <div id="ask"></div>
   <button id="title" aria-label="Play">
-    <span id="name" aria-hidden="true"><i>S</i><i>T</i><i>E</i><i>G</i><i>O</i></span>
+    <span id="name" aria-hidden="true"></span>
     <span id="play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"><path d="M5 3.5v17l15-8.5z"/></svg></span>
   </button>
   <button id="zone" aria-label="Tap the one you want"></button>

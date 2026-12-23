@@ -12,9 +12,9 @@ const browser = await chromium.launch({
 });
 const errs = [];
 const only = process.argv[4]?.split(',');
-const who = ['guy', 'baby', 'boy'];
-const subjects = [['car'], ['train'], ['yellow'], ['blue']].map(([v], i) => [v, `v=${v}&who=${who[i % 3]}`])
-  .concat(who.map((w) => [w, `v=none&who=${w}&ty=0.36&dist=1.9`])).filter(([n]) => !only || only.includes(n));
+const who = ['guy', 'baby', 'boy', 'dog'], toys = ['pig', 'cow', 'horse', 'hen', 'farmer'];
+const subjects = [['car'], ['train'], ['yellow'], ['blue']].map(([v], i) => [v, `v=${v}&who=${who[i % 4]}`])
+  .concat(who.map((w) => [w, `v=none&who=${w}&ty=0.36&dist=1.9`]), toys.map((k) => [k, `toy=${k}`])).filter(([n]) => !only || only.includes(n));
 const jobs = subjects.flatMap(([name, query]) => ['three', 'side', 'back', 'front'].map((view) => [name, view, query]));
 await Promise.all([0, 1, 2, 3].map(async () => { // four pages side by side
   const page = await browser.newPage({ viewport: { width: 640, height: 560 }, deviceScaleFactor: 1 });

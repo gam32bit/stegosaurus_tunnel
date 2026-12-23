@@ -695,10 +695,13 @@ export function buildStego(scene, track, cfg) {
   }
 
   // world positions of the spike tips (for the finish's confetti poppers)
+  // for its picture: stand here, look there; and everything from fog[0] to fog[1] m
+  // away fades out, so it's just the face
+  const face = (eye, at) => { eye.set(15, 13, m.mouth - 40); at.set(0.2, 9.4, m.mouth + 6); return { fog: [50, 78], solid: true }; };
   const spikeTips = () => spikes.flatMap((sp) => sp.tips.map((tp) => sp.nd.localToWorld(tp.clone())));
 
   return {
-    root, shape, segs, head, hinge, jaw, eyes, plan, outline: stegoOutline(track, cfg, plan), sets, sq: L.sets.sq, tri: L.sets.tri, update, pose, spikeTips,
+    root, shape, segs, head, hinge, jaw, eyes, plan, outline: stegoOutline(track, cfg, plan), sets, sq: L.sets.sq, tri: L.sets.tri, update, pose, face, spikeTips,
     jawOpen: L.mouthOpen, // the upper jaw's tilt when the mouth is wide open (the ride pose)
     flash(s, t, k = 1) { glow.flash(s, t, k); },
     // a rainbow running along the whole body (the roar's, or the finish's)

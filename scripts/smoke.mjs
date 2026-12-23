@@ -521,5 +521,21 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
   }
 }
 
+// ---- the wall of tiles behind the pick screens ---------------------------------
+{
+  const { quilt } = await import('../src/backdrop.js'), COLS = 28, ROWS = 14, q = quilt(COLS, ROWS), cell = new Map();
+  // how much of each little square is covered, by which corner
+  const put = (c, r, what) => cell.set(`${c},${r}`, [...(cell.get(`${c},${r}`) ?? []), what]);
+  for (const p of q) {
+    const c = p.x + COLS / 2, r = p.y;
+    if (p.shape === 'big') for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) put(c + a, r + b, 'whole');
+    else put(c - 0.5, r - 0.5, p.shape === 'sq' ? 'whole' : Math.round(p.turn / (Math.PI / 2)) % 4);
+  }
+  const ok = (w) => w && ((w.length === 1 && w[0] === 'whole') || (w.length === 2 && w.every((k) => k !== 'whole') && Math.abs(w[0] - w[1]) === 2));
+  let bad = 0;
+  for (let c = 0; c < COLS; c++) for (let r = 0; r < ROWS; r++) if (!ok(cell.get(`${c},${r}`))) bad++;
+  check('the wall of tiles has no gap in it, and no tile over another', bad === 0 && cell.size === COLS * ROWS, `${q.length} tiles over ${cell.size} squares`);
+}
+
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);

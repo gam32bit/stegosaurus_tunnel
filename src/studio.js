@@ -5,10 +5,11 @@ import { makeTrain } from './vehicles/train.js';
 import { makeYellow } from './vehicles/yellow.js';
 import { makeBlue } from './vehicles/blue.js';
 import { Character, CHARACTERS } from './characters.js';
+import { TOYS, makeToy } from './creatures/toys.js';
 import { LampRig } from './vehicles/lamps.js';
 import { Sfx } from './sfx.js';
 
-// The studio: one vehicle or character at a time on a turntable, under the
+// The studio: one vehicle, character or farm toy at a time on a turntable, under the
 // game's own lights, for comparing with the photos in references/. A grown-up tool,
 // not part of the game; it only runs with `npm run dev` (open /studio.html).
 //
@@ -18,7 +19,7 @@ import { Sfx } from './sfx.js';
 // with sound. Drag sideways to turn it by hand.
 //
 // URL extras for test stills: ?v=train&view=side&still (no buttons, frozen),
-// ?who=baby (in the vehicle; with ?v=none, alone), ?do=cheer|walk,
+// ?who=baby (in the vehicle; with ?v=none, alone), ?toy=cow, ?do=cheer|walk,
 // ?yaw=2.4&pitch=0.25&dist=4.2&fov=30 for any angle, ?bare (black backdrop).
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? parseFloat(q.get(k)) : d);
@@ -59,9 +60,15 @@ const sfx = new Sfx(CFG.sound);
 const vehicles = { car: makeCar(CFG), train: makeTrain(CFG, scene), yellow: makeYellow(CFG, scene), blue: makeBlue(CFG, scene) };
 for (const v of Object.values(vehicles)) scene.add(v.group);
 const people = Object.fromEntries(CHARACTERS.map((n) => [n, new Character(n, scene, CFG)]));
+const toys = Object.fromEntries(TOYS.map((k) => [k, makeToy(k, 1.2)]));
+for (const x of Object.values(toys)) scene.add(x.node);
+let toy = null, called = -99, now = 0; // the farm toy that's up, and when it last hopped
 let current = vehicles.car, who = null, act = q.get('do') ?? 'idle';
 // v: a vehicle's name, 'none' = nobody's vehicle, just the character
-function show(v, w = who) {
+function show(v, w = who, k = null) {
+  toy = toys[k] ?? null;
+  for (const x of Object.values(toys)) x.node.visible = x === toy;
+  if (toy) { v = 'none'; w = null; }
   who = people[w] ? w : null;
   current = v === 'none' ? null : vehicles[v] ?? vehicles.car;
   for (const x of Object.values(vehicles)) x.group.visible = x === current;
@@ -75,7 +82,8 @@ function show(v, w = who) {
     else p.mode = act === 'cheer' ? 'cheer' : 'idle';
   }
   if (current) rig.use(...current.lamps); else rig.use(null);
-  document.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === (current?.name ?? 'none')));
+  document.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', !toy && b.dataset.v === (current?.name ?? 'none')));
+  document.querySelectorAll('[data-toy]').forEach((b) => b.classList.toggle('on', b.dataset.toy === toy?.kind));
   document.querySelectorAll('[data-who]').forEach((b) => b.classList.toggle('on', b.dataset.who === (who ?? '')));
 }
 
@@ -108,9 +116,11 @@ spinBtn.onclick = () => { spinning = !spinning; sync(); };
 rollBtn.onclick = () => { rolling = !rolling; sync(); };
 document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { if (b.dataset.v === 'none' && !who) who = CHARACTERS[0]; show(b.dataset.v); }));
 document.querySelectorAll('[data-who]').forEach((b) => (b.onclick = () => show(current?.name ?? 'none', b.dataset.who)));
+document.querySelectorAll('[data-toy]').forEach((b) => (b.onclick = () => show('none', null, b.dataset.toy)));
 document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { setView(b.dataset.view); spinning = false; sync(); }));
 const showOff = () => {
   sfx.unlock();
+  if (toy) { called = now; sfx.animal(toy.kind); return; }
   if (!current) { people[who]?.react(); sfx.say(who, 'start'); return; }
   current.react();
   sfx.showOff(current, (sec, fn) => setTimeout(fn, sec * 1000)); // the same show-off as the pick screen
@@ -133,12 +143,14 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
 });
 
-show(q.get('v') ?? 'car', q.get('who'));
+show(q.get('v') ?? 'car', q.get('who'), q.get('toy'));
 if (q.has('view')) setView(q.get('view'));
 for (const k of ['yaw', 'pitch', 'dist']) view[k] = num(k, view[k]);
 sync();
 
 function frame(dt) {
+  now += dt;
+  if (toy) toy.live(now, now - called);
   if (spinning) turn += dt * 0.45;
   place();
   if (current) current.update(dt, rolling ? 6 : 0, 0, 0);

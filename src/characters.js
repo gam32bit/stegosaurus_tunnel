@@ -2,15 +2,17 @@ import * as THREE from 'three';
 import { bake } from './vehicles/bake.js';
 import { canvasTex, shapes } from './vehicles/parts.js';
 
-// The three drivers (references/…/guy, baby, baby_dylan), at the size they are
-// next to the real toy trains:
+// The four drivers (references/…/guy, baby, baby_dylan, and the dog of
+// farmanddog.zip), at the size they are next to the real toy trains:
 //   guy   the man in green: a peg with a round head and shiny black hair
 //   baby  the baby: a white peg with a yellow bib and a scalloped sun hat
 //   boy   the building-block boy: brown hair, big eyes and freckles, a yellow
 //         sweater with blue diamonds, red trousers — the one with arms and legs
+//   dog   the dog: a black peg with a red collar, a white ball of a head with a
+//         round muzzle, happy closed eyes and square folded ears
 // (their names on the screen are in config.js, characters.names)
 //
-// The two pegs have no legs, so they walk the way he walks them by hand:
+// The three pegs have no legs, so they walk the way he walks them by hand:
 // waddling and hopping. The boy walks on his legs and swings his arms.
 //
 // A character does one thing after another from a little to-do list:
@@ -19,7 +21,7 @@ import { canvasTex, shapes } from './vehicles/parts.js';
 //
 // Local forward (the face) is +z, the same as the vehicles.
 
-export const CHARACTERS = ['guy', 'baby', 'boy'];
+export const CHARACTERS = ['guy', 'baby', 'boy', 'dog'];
 
 const smooth = (k) => k * k * (3 - 2 * k);
 const clamp = THREE.MathUtils.clamp;
@@ -249,7 +251,62 @@ function buildBoy(parts) {
   return { headY: 0.6, height: 0.74, half: 0.25 };
 }
 
-const BUILD = { guy: buildGuy, baby: buildBaby, boy: buildBoy };
+// ---- the dog -------------------------------------------------------------------------
+function buildDog(parts) {
+  const black = plastic(0x1b1b20, 0x060608, 90, 0x999999), white = plastic(0xf3f0e6, 0x2c2a25, 50, 0x444444), red = plastic(0xe5231b, 0x380504);
+  parts.body.add(lathe([[0, 0], [0.104, 0], [0.112, 0.008], [0.112, 0.098], [0.143, 0.102], [0.151, 0.112], [0.151, 0.262], [0.146, 0.292], [0.13, 0.312], [0.1, 0.32], [0, 0.322]], black, 40));
+  // its collar: a ring with a bump every so often
+  parts.body.add(lathe([[0.1, 0.318], [0.126, 0.318], [0.131, 0.323], [0.135, 0.355], [0.131, 0.362], [0.112, 0.362], [0.1, 0.345]], red, 40));
+  for (let i = 0; i < 10; i++) {
+    const a = ((i + 0.5) / 10) * Math.PI * 2, bump = new THREE.Mesh(new THREE.CapsuleGeometry(0.0115, 0.024, 4, 10), red);
+    bump.position.set(0.133 * Math.sin(a), 0.34, 0.133 * Math.cos(a));
+    parts.body.add(bump);
+  }
+  const H = parts.head, R = 0.15;
+  H.position.y = 0.475;
+  H.add(new THREE.Mesh(new THREE.SphereGeometry(R, 40, 30), white));
+  H.add(face(R, white, '#f3f0e6', ({ smile }) => { for (const s of [-1, 1]) smile(s * 20, 27, 7.5, 192, 348, 3.4); }));
+  // the muzzle: a fat round button, tipped down a little, its nose and smile printed on
+  const M = 0.094, muzzle = lathe([[M, -0.06], [M, 0.008], [0.089, 0.026], [0.078, 0.039], [0.06, 0.047], [0.03, 0.051], [0, 0.052]], white.clone(), 40);
+  const at = muzzle.geometry.attributes.position, uv = muzzle.geometry.attributes.uv;
+  for (let i = 0; i < at.count; i++) uv.setXY(i, 0.5 + at.getX(i) / (2 * M), 0.5 - at.getZ(i) / (2 * M)); // laid flat on it, like a print
+  muzzle.material.color.set(0xffffff);
+  muzzle.material.map = canvasTex(256, 256, (g) => {
+    const X = (x) => 128 + x * 128, Y = (y) => 128 - y * 128, ink = '#15151a';
+    g.fillStyle = '#f3f0e6'; g.fillRect(0, 0, 256, 256);
+    g.fillStyle = g.strokeStyle = ink; g.lineCap = 'round';
+    g.beginPath(); g.ellipse(X(0), Y(0.32), 25, 19, 0, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 7; g.beginPath(); g.moveTo(X(0), Y(0.3)); g.lineTo(X(0), Y(-0.3)); g.stroke();
+    g.lineWidth = 13;
+    for (const s of [-1, 1]) {
+      g.beginPath(); g.moveTo(X(0), Y(-0.3)); g.bezierCurveTo(X(s * 0.06), Y(-0.62), X(s * 0.46), Y(-0.62), X(s * 0.5), Y(-0.2)); g.stroke();
+      for (const [x, y, r] of [[0.26, -0.12, 8], [0.46, -0.02, 5.5], [0.27, 0.12, 5.5]]) { g.beginPath(); g.arc(X(s * x), Y(y), r, 0, Math.PI * 2); g.fill(); }
+    }
+  });
+  muzzle.rotation.x = Math.PI / 2 + 0.16;
+  muzzle.position.set(0, -0.024, 0.118);
+  H.add(muzzle);
+  // the ears: one strip over the top of its head, up at each side and folded down
+  // square. (a line through the middle of the strip, as thick as T and as deep as Z)
+  const strip = (line, T, Z) => {
+    const side = (k) => line.map(([x, y], i) => {
+      const [ax, ay] = line[Math.max(0, i - 1)], [bx, by] = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(bx - ax, by - ay);
+      return new THREE.Vector2(x - ((by - ay) / l) * k * T * 0.5, y + ((bx - ax) / l) * k * T * 0.5);
+    });
+    const m = new THREE.Mesh(new THREE.ExtrudeGeometry(new THREE.Shape([...side(1), ...side(-1).reverse()]), { depth: Z - 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.004, bevelSegments: 3, curveSegments: 4 }), black);
+    m.position.z = -Z / 2 + 0.006;
+    return m;
+  };
+  const band = Array.from({ length: 13 }, (_, i) => { const a = ((i - 6) / 6) * 0.62; return [(R + 0.003) * Math.sin(a), (R + 0.003) * Math.cos(a)]; });
+  H.add(strip(band, 0.014, 0.085));
+  for (const s of [-1, 1]) {
+    const ear = strip([[0.07, 0.112], [0.09, 0.158], [0.099, 0.175], [0.111, 0.186], [0.126, 0.188], [0.139, 0.18], [0.148, 0.166], [0.182, 0.074]].map(([x, y]) => [s * x, y]), 0.026, 0.112);
+    H.add(ear);
+  }
+  return { headY: 0.475, height: 0.675, half: 0.2 };
+}
+
+const BUILD = { guy: buildGuy, baby: buildBaby, boy: buildBoy, dog: buildDog };
 
 // ---- a character that moves ------------------------------------------------------------
 export class Character {

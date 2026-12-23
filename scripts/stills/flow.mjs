@@ -106,10 +106,22 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   await page.mouse.click(width * 0.5, height * 0.6);
   check('…nor does one while the camera is still flying down to them', (await page.evaluate(() => window.__game.who.chosen)) === null);
   await adv(1.6); await shot('03-who');
+  // ---- behind these screens: the wall of tiles, all over the screen, and no level
+  const wallUp = async (name) => { const w = await page.evaluate(() => { const g = window.__game; return { mode: g.wall.mode, spare: +g.wall.fills(g.camera).toFixed(1), levels: Object.values(g.levels).filter((l) => l.group.visible).length }; }); check(`behind the ${name} there's nothing but the wall of tiles, right to the edges`, w.mode === 'up' && w.spare > 0 && w.levels === 0, JSON.stringify(w)); };
+  await wallUp('drivers');
+  // ---- nobody hops by themselves; whoever the pointer comes to does, once
+  await page.evaluate(() => { const g = window.__game; g.hops = []; for (const [n, p] of Object.entries(g.people)) { const hop = p.hop.bind(p); p.hop = () => { g.hops.push(n); hop(); }; } const on = g.pick.onHop; g.pick.onHop = (v, ...a) => { g.hops.push(v); on?.(v, ...a); }; });
+  const hops = async (sec) => { await page.evaluate(() => { window.__game.up = new Set(); }); await page.evaluate((sec) => { const g = window.__game; for (let i = 0; i < sec * 60; i++) { g.advance(1 / 60, { render: false }); for (const [n, p] of Object.entries(g.people)) if (p.group.visible && p.group.position.y > 0.05) g.up.add(n); } g.render(); }, sec); return page.evaluate(() => [...window.__game.up].join()); };
+  check('left alone, the drivers just stand there', (await hops(5)) === '');
   // ---- the drivers
   let b = await boxes('who');
-  check('all three drivers are on the screen', onScreen(b), spread(b));
-  for (const n of ['guy', 'baby', 'boy']) {
+  check('all four drivers are on the screen', Object.keys(b).length === 4 && onScreen(b), spread(b));
+  for (const n of ['dog', 'guy', 'baby', 'boy']) {
+    await page.mouse.move(b[n].x, b[n].y);
+    const up = await hops(1), still = await hops(2);
+    check(`the pointer on ${n} makes ${n} hop, once, and nobody else`, up === n && still === '', `hopped: ${up || 'nobody'}, then ${still || 'nobody'}`);
+  }
+  for (const n of ['guy', 'baby', 'dog', 'boy']) {
     await page.mouse.click(b[n].x, b[n].y);
     await adv(0.35);
     check(`a tap on ${n} picks ${n}`, (await page.evaluate(() => window.__game.who.chosen)) === n);
@@ -122,6 +134,14 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   b = await boxes('vehicles');
   check('all four vehicles are on the screen', onScreen(b), spread(b));
   check('the chosen driver stands among them', (await where()).who === 'boy' && (await where()).seen);
+  await wallUp('vehicles');
+  await page.mouse.move(width / 2, 4); await page.evaluate(() => { window.__game.hops.length = 0; }); await hops(5);
+  check('left alone, the vehicles just stand there', (await page.evaluate(() => window.__game.hops.length)) === 0);
+  for (const n of ['car', 'train', 'blue', 'yellow']) {
+    await page.evaluate(() => { window.__game.hops.length = 0; });
+    await page.mouse.move(b[n].x, b[n].y); await hops(2);
+    check(`the pointer on the ${n} makes the ${n} hop, once`, (await page.evaluate(() => window.__game.hops.join())) === n && (await page.evaluate(() => window.__game.pick.chosen)) === null);
+  }
   for (const n of ['car', 'train', 'blue', 'yellow']) {
     await page.mouse.click(b[n].x, b[n].y);
     await adv(0.3);
@@ -131,11 +151,18 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   await until('g.pick.leaving'); await adv(0.8); await shot('08-trap-doors');
   await until("g.state === 'level'");
   await adv(0.7); await shot('09-level');
+  await wallUp('level cards');
   // ---- the levels
   await page.click('.card[data-level="stego"]');
   check('the stegosaurus card starts the intro', (await state()) === 'intro');
   await adv(0.3); await shot('10-level-picked');
   b = await seenBox();
+  await until("g.wall.mode === 'burst'"); await adv(0.3); await shot('10b-wall-breaks');
+  check('the wall breaks away, and there the level is', (await page.evaluate(() => Object.values(window.__game.levels).filter((l) => l.group.visible).map((l) => l.id).join())) === 'stego');
+  await until('g.intro.t >= g.intro.plan.T.fly0');
+  const left = await page.evaluate(() => { const g = window.__game; g.wall.root.updateMatrixWorld(true); return g.wall.pieces.filter((p) => { const v = p.nd.getWorldPosition(new g.THREE.Vector3()).project(g.camera); return p.nd.scale.x > 0.5 && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; }).length; });
+  check('…all of it, by the time the camera sets off', left <= 3, `${left} loose tiles still in sight`);
+  await until("g.wall.mode === 'off'");
   check('the driver waits by the start line in full view', b.every(([x, y]) => x > 15 && x < width - 15 && y > 0 && y < height), JSON.stringify(b));
   // ---- getting in: watch it once without tapping
   await until("g.state === 'board'");
@@ -209,7 +236,7 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   check('the driver button goes to the drivers', (await state()) === 'who');
   await adv(1); await shot('22-who-again');
   b = await boxes('who');
-  check('…all three back on the screen', onScreen(b), spread(b));
+  check('…all four back on the screen', Object.keys(b).length === 4 && onScreen(b), spread(b));
   await page.mouse.click(b.guy.x, b.guy.y);
   await until("g.state === 'pick'");
   check('…and picking Guy brings Guy to the vehicles', (await where()).who === 'guy');
