@@ -15,8 +15,9 @@ export const CLIP_GROUPS = {
   roar: [],      // the creature: the intro's roar, and the happy one at the finish
   finish: [],    // out of the tail ("you did it!")
   // the farm: each as he drives past it and in the intro. The rooster is the barn's
-  // "roar", and the horse the race track's (the ones he races use it too)
-  cow: [], pig: [], horse: [], hen: [], farmer: [], rooster: [],
+  // "roar". The horse is the barn's, and the four he races, each at a pitch of its own;
+  // the race track's "roar" is the statue's: the big horse made of tiles
+  cow: [], pig: [], horse: [], hen: [], farmer: [], rooster: [], statue: [],
   // the dog's lines, when he's picked and at the finish (the other drivers' are below)
   'dog-start': [], 'dog-end': [],
 };
@@ -682,8 +683,9 @@ export class Sfx {
   // or the made-up stand-in below. They aren't voices that take turns: a moo never
   // makes a cheer wait, or the other way round. But they all hush while a driver
   // says their line. loud: 0..1; happy = the finish; by = who's calling, if it isn't
-  // the only one of its kind (each calls once at a time). Returns how long it lasts (s).
-  animal(kind, { loud = 1, happy = false, by = kind } = {}) {
+  // the only one of its kind (each calls once at a time); pitch: 1 = as recorded, lower =
+  // deeper and slower (a bigger animal). Returns how long it lasts (s).
+  animal(kind, { loud = 1, happy = false, by = kind, pitch = 1 } = {}) {
     if (!this._ensure()) return 0;
     const t = this.ctx.currentTime, was = this.calls.get(by);
     if (t < this.animalsWait || (was && t < was.until)) return 0; // someone's talking, or it's still calling
@@ -694,13 +696,14 @@ export class Sfx {
     if (buf) {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
+      src.playbackRate.value = pitch;
       src.connect(g);
       src.start();
-      dur = src.buffer.duration;
+      dur = src.buffer.duration / pitch;
       g.gain.value = CLIP_GAIN * loud;
     } else {
       g.gain.value = loud;
-      dur = this._standIn(kind, t, g, happy ? 1.12 : 1);
+      dur = this._standIn(kind, t, g, (happy ? 1.12 : 1) * pitch);
     }
     this.calls.set(by, { g, until: t + dur });
     return dur;
@@ -760,7 +763,7 @@ export class Sfx {
       for (const at of barks) { cry(at, [[0, 210], [0.06, 430], [0.2, 170]], 1, [[520, 1.8, 1], [1250, 3, 0.6]], { trem: [55, 0.35], soft: 0.012 }); this._noise(t + at, 0.09, 0.14, 'bandpass', 800, 1.5, null, out); }
       return barks.at(-1) + 0.2;
     }
-    if (kind === 'horse') { // "neigh-eh-eh-eh", and a snort
+    if (kind === 'horse' || kind === 'statue') { // "neigh-eh-eh-eh", and a snort
       const end = cry(0, [[0, 620], [0.25, 1150], [0.7, 980], [1.5, 420]], 0.6, [[1300, 1.8, 1], [2700, 3, 0.5]], { trem: [12, 0.7], vib: [12, 160], soft: 0.08 });
       this._noise(t + end + 0.05, 0.3, 0.16, 'lowpass', 900, 1, null, out);
       return end + 0.35;

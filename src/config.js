@@ -21,8 +21,12 @@ export const CFG = {
   steerTapNudge: 0.35,      // instant lean per tap toward the tapped side
   steerReturn: 0.6,         // drift back to center after release
   laneResponse: 6,          // higher = snappier weave
-  maxLaneOffset: 1.4,       // wish for how far a full-lock tap weaves; the tunnel
-                            // walls cut this down automatically (see rider.js)
+  laneSpeed: 7,             // the fastest he can slide sideways (m/s), so crossing a wide road
+                            // is a swoop, not a jump…
+  laneSlip: 0.5,            // …and never more than this share of his speed forward, so at a
+                            // crawl he can't go sideways (and standing still, not at all)
+  // How far he can weave from side to side is each level's own: `weave`, in stego, barn
+  // and oval below. (Walls, gates and fences cut it down by themselves: see rider.js.)
 
   // ---- BOOST: its own timed mode. While it runs, BOTH the cruise speed and
   // the most a tap can add are raised, so tapping can never cancel it — the
@@ -68,6 +72,7 @@ export const CFG = {
   // ---- the stegosaurus, and the ride through it (track.js draws the line)
   stego: {
     tile: 4,                // magnet-tile size
+    weave: 4.2,             // how far either side of the middle he can weave (m)
 
     // HOW BIG. Each size makes every wall of the tunnel (and its floor) `across`
     // tiles, and sets the numbers that have to change with it: a bigger tunnel
@@ -159,6 +164,7 @@ export const CFG = {
   // next, and comes out of the big doors in the barn's side.
   barn: {
     tile: 4,                // magnet-tile size (as the stegosaurus's)
+    weave: 3.2,             // how far either side of the middle he can weave (m; the road's edge is at 4)
     wide: 16, long: 28,     // the barn, in tiles
     storeys: 4,             // how many floors, counting the ground and the hayloft under the roof
     storey: 2,              // how tall each one is, in tiles
@@ -181,26 +187,29 @@ export const CFG = {
     drops: [149, 255, 357], // where the road starts down to the next floor (m past the window)…
     dropLength: 42,         // …and how long each way down is (shorter = steeper)
     // where the gates and walls go (as course.checkpoints), and the boost pads. The
-    // first three climb the ramp, so the first boost shoots him up it and he
-    // CRASHES in through the window: that wall is the window. The second boost
-    // takes him down the last way to the ground, and out of the doors
-    checkpoints: [30, 54, 78, 126, 322, 424],
-    pads: [104, 494],
+    // first boost comes early on the ramp, right before the first wall: it shoots him
+    // through that, up the rest of the ramp, and he CRASHES in through the window (the
+    // wall at 126 is the window). The second comes just as he's gone past the horse on
+    // the ground floor, and takes him out of the doors
+    checkpoints: [30, 68, 90, 126, 322, 424],
+    pads: [48, 534],
     runway: 10,             // the finish line is this far outside the doors (m)
     // colors, by name (see bodyColors above): the walls and roof are the ones in
     // the barn you built together
     wallColors: ['orange', 'red', 'yellow', 'pink', 'purple'],
     roofColors: ['blue', 'teal', 'sky'],
     fenceSplay: 60,         // how far the fence of triangles along the road leans out (degrees)
-    // the camera, where it differs from cam below: no tunnel walls to keep clear
-    // of, so it needn't lean out of the bends; and it can see further
-    cam: { turnSwing: 0, fogStart: 150, fogEnd: 700 },
+    // the camera, where it differs from cam below. The bends are the tightest there are,
+    // so it stays closer behind him, and he's never off the side of the screen; and it
+    // can see further
+    cam: { lookAhead: 3.4, turnSwing: 0.3, follow: 0.92, lookAcross: 0.92, followDamp: 20, fogStart: 150, fogEnd: 700 },
   },
 
   // ---- the race track: once round a big ellipse, against four toy horses (track.js
   // draws the line, creatures/oval.js builds it, race.js runs the horses)
   oval: {
     tile: 4,                // magnet-tile size (as the others')
+    weave: 5.4,             // how far either side of the middle he can weave (m; the road's edge is at 8)
     long: 98, wide: 58,     // the ellipse: from its middle to its far ends, and to its sides (m)
     straight: 40,           // the straight bit in the middle of each long side (m)
     line: 12,               // the start-and-finish line is this far in front of where he waits (m)
@@ -222,14 +231,18 @@ export const CFG = {
       bound: 0.42,          // …and how high it takes them (m)
       jump: 4.7,            // how high they jump the walls (m)
       most: 21,             // never further in front of him than this (m), so he can always see them
+      berth: 1.6,           // they move over for him: while he's beside one, there's always this much
+                            // from the middle of it to the middle of him (m; it takes 1.3 not to touch)
       // color: its bridle and its blanket. lane: how far left of the middle of the road (m). grid: how far in front of him it
       // lines up. gaps: [how far round he is (m), how far in front of him it is (m)], …
-      // after: where it pulls up at the finish, from where he stops
+      // after: where it pulls up at the finish, from where he stops (in the order they come in, so
+      // none has to squeeze past another). pitch: its voice, next to the
+      // recording's (1): lower is deeper and slower, higher is a smaller horse
       field: [
-        { color: 'blue', lane: -3.4, grid: 10, gaps: [[0, 12], [60, 13], [110, 7], [150, -5], [220, -14], [590, -16]], after: -9 },
-        { color: 'yellow', lane: 3.4, grid: 10, gaps: [[0, 13], [110, 15], [180, 9], [235, -5], [310, -15], [590, -20]], after: -10 },
-        { color: 'red', lane: -5.9, grid: 13, gaps: [[0, 16], [180, 17], [245, 8], [300, -4], [355, -5], [420, 9], [470, 8], [520, -5], [590, -12]], after: -15 },
-        { color: 'green', lane: 5.9, grid: 13, gaps: [[0, 18], [200, 19], [320, 15], [464, 18], [530, 11], [582, -2.5], [590, -3]], after: -16 },
+        { color: 'blue', lane: -3.4, grid: 10, gaps: [[0, 12], [60, 13], [110, 7], [150, -5], [220, -14], [590, -16]], after: -17, pitch: 0.94 },
+        { color: 'yellow', lane: 3.4, grid: 10, gaps: [[0, 13], [110, 15], [180, 9], [235, -5], [310, -15], [590, -20]], after: -19, pitch: 1.07 },
+        { color: 'red', lane: -5.9, grid: 13, gaps: [[0, 16], [180, 17], [245, 8], [300, -4], [355, -5], [420, 9], [470, 8], [520, -5], [590, -12]], after: -9, pitch: 0.83 },
+        { color: 'green', lane: 5.9, grid: 13, gaps: [[0, 18], [200, 19], [320, 15], [464, 18], [530, 11], [582, -2.5], [590, -3]], after: -14, pitch: 1.2 },
       ],
     },
     // the camera, where it differs from cam below: further back and higher, to see
@@ -238,7 +251,12 @@ export const CFG = {
   },
 
   // ---- chase camera, kept INSIDE the tunnel
-  cam: { dist: 4.9, height: 1.55, lookAhead: 4.5, lookUp: 0.6, follow: 0.4,
+  // follow: how much of his weave the camera goes along with (0 = stays in the middle, 1 =
+  // right behind him), and lookAcross: how much of it the spot it looks at does. (A phone
+  // held upright only sees 1.7 m either side of the middle, so these have to be high: the
+  // smoke test checks he never weaves off the side of the screen.) followDamp: how quickly
+  // it goes along (higher = quicker)
+  cam: { dist: 4.9, height: 1.55, lookAhead: 4.5, lookUp: 0.6, follow: 0.85, lookAcross: 0.9, followDamp: 14,
     fovPortrait: 72, fovLandscape: 60, damp: 6,
     // In the tight coil of the tail, the view swings toward the outside of
     // the turn so it looks down the middle of the tunnel, not into the inner
@@ -250,6 +268,29 @@ export const CFG = {
     // the whole creature from the pick screen, and the other loops of the
     // tail through the tunnel walls (fogStart → fogEnd, in meters)
     fogStart: 60, fogEnd: 420 },
+
+  // ---- what's behind each level (scenery.js draws it). Any color can be changed here. The
+  // skies are dusky on purpose: the gates and the see-through tiles would fade away in
+  // front of a bright one. For each: haze = what everything far off fades into, just above
+  // the horizon; low, mid, top = the sky from there up; floor = the ground
+  scenery: {
+    stego: { // a jungle at sundown
+      haze: '#a4574f', low: '#8a4a68', mid: '#3f3466', top: '#1b1c42', floor: '#2f6248',
+      sun: '#f0a35e', far: '#5b3558', near: '#1d3b3a', rock: '#46304f', lava: '#f2683c', smoke: '#6b4a66',
+      moss: '#25523c', fern: '#3d7650', water: '#3a86a0', shore: '#8a8a58',
+    },
+    barn: { // farmland, early evening
+      haze: '#6f9bb0', low: '#5689b8', mid: '#2f5f9e', top: '#1c3a74', floor: '#3a6a34',
+      cloud: '#7fa7c6', hill: '#41763f', tree: '#2c5a37', trunk: '#4a3a30', silo: '#93a3b5', shed: '#a5403a', trim: '#d5dbe2',
+      crops: [['#5a8a34', '#4c7a2e'], ['#a98f3a', '#96802f'], ['#3f7436', '#35652f'], ['#7a5a38', '#6b4e30'], ['#83983c', '#728733']], // each field's two stripes
+    },
+    oval: { // the Kentucky Derby
+      haze: '#7ba6c4', low: '#5a8fc9', mid: '#3467b0', top: '#1f4384', floor: '#2f6b38',
+      cloud: '#8db3d6', tree: '#2f6644', wall: '#dfe4ea', shade: '#47566e', roof: '#5c7f86', flag: '#d8405a',
+      crowd: ['#f2c84b', '#e8637a', '#f4f0e6', '#5cb0e0', '#b07ad8', '#ef8d3c'], hedge: '#2a6138', rose: '#d8304a',
+      grass: '#2f6b38', mown: '#3a7a41',
+    },
+  },
 
   // ---- blue car
   car: {
@@ -307,6 +348,7 @@ export const CFG = {
 
   // ---- the screens before a race: title → driver → vehicle → level
   screens: {
+    lamps: 0.3,             // how bright the headlamps are on the vehicles' screen (1 = as on the ride)
     fly: 1.7,               // seconds for the camera to come down from the title to the drivers
     glide: 1.1,             // …and to move on from one screen to the next
     settle: 0.6,            // taps on a screen that has only just appeared are ignored for this long,
@@ -325,13 +367,15 @@ export const CFG = {
     leave: 1.4,             // seconds for the trap doors to swallow the others while the
                             // chosen one rides its ring to the start line
   },
-  // the levels, in order. card: the color behind the face on its card. (One without
-  // `ready` would show as a "?" that shakes its head when he taps it: a place to keep
-  // for another one.)
+  // the levels, in order. view: where the picture on its card is taken from, up in the air
+  // with all of it in sight. from = which side (degrees round; 180 = from behind the start
+  // line), up = how steeply it looks down (90 = straight down), fill = how much of the
+  // picture it fills. (A level without `ready` would show as a "?" that shakes its head
+  // when he taps it: a place to keep for another one.)
   levels: [
-    { id: 'stego', name: 'STEGOSAURUS', ready: true, card: '#ffd84a' },
-    { id: 'barn', name: 'BARN', ready: true, card: '#7fd0ff' },
-    { id: 'oval', name: 'RACE TRACK', ready: true, card: '#8fe07a' },
+    { id: 'stego', name: 'STEGOSAURUS', ready: true, view: { from: 228, up: 24, fill: 0.88 } },
+    { id: 'barn', name: 'BARN', ready: true, view: { from: 150, up: 30, fill: 1 } },
+    { id: 'oval', name: 'RACE TRACK', ready: true, view: { from: 215, up: 40, fill: 0.9 } },
   ],
   level: {
     breakAfter: 0.45,       // seconds after he picks a level before the wall of tiles breaks apart…
@@ -411,7 +455,8 @@ export const CFG = {
     camLookUp: -0.6,        // …aiming this high at the creature's tail behind (lower = the party
                             // stands higher on the screen, clear of the buttons)…
     camAcross: -1.4,        // …and this far to the side, so both of them are in the middle
-    lamps: 0.3,             // the headlamps dim to this much, or they'd dazzle the camera in front
+    lamps: 0.1,             // the headlamps dim to this much, or they'd dazzle the camera in front
+                            // (and leave a bright patch on the grass)
     voiceAfter: 1.2,        // the driver's line waits this long after the happy roar starts
     buttonsAfter: 3.2,      // seconds after the vehicle stops before the four buttons appear
   },

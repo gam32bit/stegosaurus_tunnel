@@ -77,7 +77,7 @@ export class TunnelCam {
   update(dt, rider) {
     const c = this.c, k = Math.min(1, dt * c.damp);
     this.boost += (rider.boostK - this.boost) * Math.min(1, dt * 4);
-    this.lx += (-rider.lane * c.follow - this.lx) * k;
+    this.lx += (-rider.lane * c.follow - this.lx) * Math.min(1, dt * c.followDamp);
 
     const back = c.dist + this.boost * this.cfg.boost.pullBack;
     // in a tight turn (the coiled tail) a straight line of sight cuts the
@@ -86,7 +86,7 @@ export class TunnelCam {
     this.bend += (this.track.curvature(rider.s) - this.bend) * k;
     const [leanCam, leanLook] = bendLean(this.bend, back + c.lookAhead, c);
     this.track.toWorld(rider.s - back, this.lx + leanCam, this.height + (c.rise ?? 0) + this.boost * 0.12, this._pos);
-    this.track.toWorld(rider.s + c.lookAhead, -rider.lane * 0.5 + leanLook, this.lookUp, this._look);
+    this.track.toWorld(rider.s + c.lookAhead, -rider.lane * c.lookAcross + leanLook, this.lookUp, this._look);
 
     // past the finish: swing round in front of the car and look back at it,
     // with the creature's tail behind it

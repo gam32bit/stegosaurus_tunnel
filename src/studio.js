@@ -54,7 +54,7 @@ if (!q.has('bare')) {
   scene.add(floor);
 }
 const rig = new LampRig(scene);
-rig.bright = CFG.finish.lamps; // as on the pick screen
+rig.bright = CFG.screens.lamps; // as on the pick screen
 const sfx = new Sfx(CFG.sound);
 
 const vehicles = { car: makeCar(CFG), train: makeTrain(CFG, scene), yellow: makeYellow(CFG, scene), blue: makeBlue(CFG, scene) };

@@ -31,8 +31,9 @@
     @keyframes glow { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.15); filter: brightness(1.5); } }
     /* the street light that starts the race: it swings down from the top of the
        screen, and the lit lamp holds the number (main.js, the countdown). Its
-       size follows the screen's, so it stays clear of the vehicle either way up. */
-    #light { --lamp: min(22vw, 11.5vh); position: fixed; top: 0; left: 50%; z-index: 5; pointer-events: none;
+       size follows the screen's height, so the driver and the vehicle under it can
+       always be seen, however much of the screen the browser's own bars take. */
+    #light { --lamp: min(15vw, 7vh); position: fixed; top: 0; left: 50%; z-index: 5; pointer-events: none;
              display: flex; flex-direction: column; gap: calc(var(--lamp) * .12); margin-top: calc(var(--lamp) * .55 + env(safe-area-inset-top));
              padding: calc(var(--lamp) * .16); border-radius: calc(var(--lamp) * .34);
              background: #232838; border: calc(var(--lamp) * .06) solid #f7c531; box-shadow: 0 8px 26px rgba(0,0,0,.55);

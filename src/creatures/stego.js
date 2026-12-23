@@ -48,7 +48,7 @@ const BIG_MOUTH_OPEN = D(30); // the big head's beak tilts up this far
 export function stegoShape(cfg) {
   const T = cfg.stego.tile, N = cfg.stego.across ?? 1, lean = D(cfg.stego.lean);
   const b = N * T * Math.cos(lean), H = N * T * Math.sin(lean); // b = half-width at the floor
-  return { T, N, lean, b, H, halfWidthAt: (y) => Math.max(0, b * (1 - y / H)) };
+  return { T, N, lean, b, H, clear: N > 1 ? 0.6 : 0.12, halfWidthAt: (y) => Math.max(0, b * (1 - y / H)) }; // (clear: see rider.js. The small one has no room to spare)
 }
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -695,13 +695,10 @@ export function buildStego(scene, track, cfg) {
   }
 
   // world positions of the spike tips (for the finish's confetti poppers)
-  // for its picture: stand here, look there; and everything from fog[0] to fog[1] m
-  // away fades out, so it's just the face
-  const face = (eye, at) => { eye.set(15, 13, m.mouth - 40); at.set(0.2, 9.4, m.mouth + 6); return { fog: [50, 78], solid: true }; };
   const spikeTips = () => spikes.flatMap((sp) => sp.tips.map((tp) => sp.nd.localToWorld(tp.clone())));
 
   return {
-    root, shape, segs, head, hinge, jaw, eyes, plan, outline: stegoOutline(track, cfg, plan), sets, sq: L.sets.sq, tri: L.sets.tri, update, pose, face, spikeTips,
+    root, shape, segs, head, hinge, jaw, eyes, plan, outline: stegoOutline(track, cfg, plan), sets, sq: L.sets.sq, tri: L.sets.tri, update, pose, spikeTips,
     jawOpen: L.mouthOpen, // the upper jaw's tilt when the mouth is wide open (the ride pose)
     flash(s, t, k = 1) { glow.flash(s, t, k); },
     // a rainbow running along the whole body (the roar's, or the finish's)

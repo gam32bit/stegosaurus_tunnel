@@ -43,7 +43,7 @@ await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
 await page.evaluate(() => window.__game.sfx.unlock());
 const list = JSON.parse(fs.readFileSync(path.join(dir ?? 'public/sounds', 'clips.json'), 'utf8'));
 const names = Object.values(list).flat();
-await page.waitForFunction((n) => window.__game.sfx.clips.size >= n, names.length, { timeout: 15000 }).catch(() => {});
+await page.waitForFunction((names) => names.every((n) => window.__game.sfx.clips.has(n)), names, { timeout: 15000 }).catch(() => {});
 const loaded = await page.evaluate(() => [...window.__game.sfx.clips.keys()]);
 check('every clip in clips.json loads', names.every((n) => loaded.includes(n)), `${loaded.length} of ${names.length}`);
 const durOf = await page.evaluate(() => Object.fromEntries([...window.__game.sfx.clips].map(([k, b]) => [k, b.duration])));

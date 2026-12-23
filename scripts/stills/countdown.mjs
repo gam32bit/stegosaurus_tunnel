@@ -60,6 +60,26 @@ await Promise.all([['train', 412, 860, 'upright'], ['car', 860, 412, 'sideways']
     if (out) await page.screenshot({ path: `${out}/c-${way}-${n}.png` });
     if (n !== 'go') await page.evaluate((s) => window.__game.advance(s), c.beat);
   }
+  // the light hangs clear above the driver and the vehicle, whichever they are and however
+  // short the screen (a phone's browser takes some of it for its own bars)
+  const cover = [];
+  for (const [w, h] of way === 'upright' ? [[412, 860], [412, 720], [360, 640], [390, 560]] : [[860, 412], [740, 320]]) {
+    await page.setViewportSize({ width: w, height: h });
+    for (const v of ['car', 'train', 'yellow', 'blue']) {
+      await page.evaluate((v) => { const g = window.__game; g.toPick(); g.setOffIn(v); let n = 0; while (g.state !== 'count' && n++ < 3000) { g.tap(); g.advance(1 / 60, { render: false }); } g.advance(1.2); }, v);
+      await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity), null, { timeout: 5000 }).catch(() => {});
+      cover.push(await page.evaluate(([v, w, h]) => {
+        const g = window.__game, box = new g.THREE.Box3(), p = new g.THREE.Vector3(), low = document.getElementById('light').getBoundingClientRect().bottom;
+        let top = Infinity;
+        for (const o of [g.vehicles[v].group, g.driver.group]) { o.updateWorldMatrix(true, true); box.setFromObject(o); for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) { p.set(x, y, z).project(g.camera); top = Math.min(top, (1 - p.y) / 2 * innerHeight); } }
+        return { on: `${v} ${w}×${h}`, room: Math.round(top - low), high: Math.round((100 * low) / innerHeight) };
+      }, [v, w, h]));
+    }
+  }
+  const least = cover.reduce((a, b) => (b.room < a.room ? b : a));
+  check(`${way}: the light never covers the driver or the vehicle, on any screen`, least.room > 8, `at least ${least.room} px of air (${least.on}); it hangs down ${Math.max(...cover.map((c) => c.high))}% of the screen at most`);
+  await page.setViewportSize({ width, height });
+  await page.evaluate(() => { const g = window.__game; g.startOver(); let n = 0; while (g.state !== 'ready' && n++ < 3000) g.advance(1 / 60, { render: false }); });
   // a finger put down at the red light and still there on green sets off by itself
   await page.click('#restart');
   await page.evaluate((s) => window.__game.advance(s), c.leadAgain + 2 * c.beat);

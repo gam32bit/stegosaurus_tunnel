@@ -13,6 +13,7 @@ import { LampRig } from './vehicles/lamps.js';
 import { CHARACTERS, Character } from './characters.js';
 import { StageCam } from './stage.js';
 import { Backdrop } from './backdrop.js';
+import { makeScenery } from './scenery.js';
 import { WhoScreen } from './who.js';
 import { PickScreen } from './pick.js';
 import { SpeedLines } from './speedlines.js';
@@ -22,7 +23,7 @@ import { Sfx } from './sfx.js';
 import { Sparkles } from './sparkles.js';
 import { planCourse, CourseBrain, Course } from './checkpoints.js';
 import { TileSet, place, kit, PALETTE } from './tiles.js';
-import { planIntro, barnViews, ovalViews, IntroClock, restPose, RIDE_POSE, creatureFrame } from './intro.js';
+import { planIntro, fitCircle, barnViews, ovalViews, IntroClock, restPose, RIDE_POSE, creatureFrame } from './intro.js';
 
 // The game. The title, with the stegosaurus looking about behind it; then, in front
 // of a wall of magnet tiles (backdrop.js), he picks who's driving (who.js), what they
@@ -54,7 +55,6 @@ import { planIntro, barnViews, ovalViews, IntroClock, restPose, RIDE_POSE, creat
 // screen), ?s=200 (start partway along), ?nointro (ride again goes straight to the start line), ?freeze (no
 // clock — for test screenshots).
 const params = new URLSearchParams(location.search);
-const BG = 0x0c0e15;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -62,18 +62,19 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(BG);
-scene.fog = new THREE.Fog(BG, CFG.cam.fogStart, CFG.cam.fogEnd);
+scene.background = new THREE.Color(); // (this, the fog's color and the floor's are each level's own: useLevel)
+scene.fog = new THREE.Fog(0, CFG.cam.fogStart, CFG.cam.fogEnd);
 scene.add(new THREE.HemisphereLight(0xd6deff, 0x1c1f2c, 2.4));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(30, 60, -20);
 scene.add(sun);
 
-// the plain dark floor. It's cut into squares because it's so wide: as one piece,
+// the plain floor. It's cut into squares because it's so wide: as one piece,
 // rounding put it in front of the rings lying on it when seen from close by
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000, 40, 40), new THREE.MeshLambertMaterial({ color: 0x171a26, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 })); // (offset: always behind tiles that lie on it, however far off they're seen from)
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000, 40, 40), new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 8 })); // (offset: always behind tiles that lie on it, however far off they're seen from)
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.01;
+floor.renderOrder = -60; // (first, then what's painted on it: scenery.js)
 scene.add(floor);
 
 const camera = new THREE.PerspectiveCamera(CFG.cam.fovPortrait, window.innerWidth / window.innerHeight, 0.08, 1200);
@@ -105,11 +106,15 @@ function addLevel(id, track, build, { at, cam = {}, views, cry }) {
   const creature = build(group, track, CFG), items = planCourse(CFG, at);
   const course = new Course(group, track, creature.shape, CFG, items);
   course.sparkles = sparkles; // the boost pad's rising stars
-  levels[id] = { id, group, track, creature, items, brain: new CourseBrain(items), course, cam: { ...CFG.cam, ...cam }, views, cry };
+  const scenery = makeScenery(group, id, track, creature.outline, CFG);
+  // points all over it, and all along its road too: its picture on the card shows all of them
+  const whole = [...creature.outline];
+  for (let s = track.marks.mouth; s < track.marks.finish; s += 8) for (const lx of [-5, 5]) whole.push(track.toWorld(s, lx, 0));
+  levels[id] = { id, group, track, creature, items, brain: new CourseBrain(items), course, scenery, whole, cam: { ...CFG.cam, ...cam }, views, cry };
 }
 addLevel('stego', stegoTrack(CFG), buildStego, { cry: (happy) => { sfx.roar(happy); } });
 addLevel('barn', barnTrack(CFG), buildBarn, { at: CFG.barn, cam: CFG.barn.cam, views: barnViews, cry: (happy) => sfx.animal('rooster', { happy }) });
-addLevel('oval', ovalTrack(CFG), buildOval, { at: CFG.oval, cam: CFG.oval.cam, views: () => ovalViews(CFG), cry: (happy) => sfx.animal('horse', { happy }) });
+addLevel('oval', ovalTrack(CFG), buildOval, { at: CFG.oval, cam: CFG.oval.cam, views: () => ovalViews(CFG), cry: (happy) => sfx.animal('statue', { happy }) });
 let level, track, creature, items, brain, course; // the one that's up (useLevel sets them)
 
 const rider = new Rider(levels.stego.track, CFG, 0);
@@ -122,16 +127,20 @@ const pick = new PickScreen(scene, levels.stego.track, vehicles, CFG);
 const stage = new StageCam(camera); // the camera on the screens before a race
 const wall = new Backdrop(scene, levels.stego.track, { where: CFG.screens.wall, dim: CFG.screens.wallDim }); // …and what's behind them
 wall.onClick = () => sfx.click();
-for (const id of ['barn', 'oval']) levels[id].creature.onCall = (kind, loud, by) => sfx.animal(kind, { loud, by });
+for (const id of ['barn', 'oval']) levels[id].creature.onCall = (kind, loud, how) => sfx.animal(kind, { loud, ...how });
 
 function useLevel(id) {
   level = levels[id];
   ({ track, creature, items, brain, course } = level);
   for (const l of Object.values(levels)) l.group.visible = l === level && !wall.up; // (nothing pokes through the wall)
   // how far each vehicle may weave: the train is taller, and the stegosaurus's A-frame narrows upward
-  for (const v of Object.values(vehicles)) v.maxLane = laneLimit(creature.shape.halfWidthAt, v.profile, CFG.maxLaneOffset);
+  for (const v of Object.values(vehicles)) v.maxLane = laneLimit(creature.shape, v.profile, CFG[id].weave);
   rider.track = track;
+  rider.maxLane = ride.maxLane;
   cam.use(track, level.cam);
+  scene.fog.color.copy(level.scenery.haze);
+  scene.background.copy(level.scenery.haze);
+  if (!wall.up) floor.material.color.copy(level.scenery.floor); // (in front of the wall it changes gently: tick)
 }
 useLevel('stego');
 
@@ -244,32 +253,26 @@ function drawPictures() {
   shoot([[people.guy, -0.36, -0.35, 0.2], [people.boy, 0.36, -0.35, -0.2], [people.baby, -0.36, 0.4, 0.15], [people.dog, 0.36, 0.4, -0.15]], [0, 1.45, 3.2], [0, 0.36, 0], '#pickwho img');
   shoot([[vehicles.car, -0.8, 0.8, 0.7], [vehicles.train, 0.8, 0.8, -0.7], [vehicles.yellow, -0.75, -1.1, 0.6], [vehicles.blue, 0.75, -1.1, -0.6]],
     [0, 3.6, 6.6], [0, 0.62, 0], '#pickagain img');
-  // each level's face, on a plain color: on its card, and all of them on the finish
-  // button. Everything else goes: what's behind the face fades away into the color
-  const lens = new THREE.PerspectiveCamera(30, 1, 1, 600), eye = new THREE.Vector3(), at = new THREE.Vector3();
-  const all = document.createElement('canvas'), g = all.getContext('2d'), fogWas = scene.fog.color.clone();
+  // each level from up in the air, all of it: on its card, and all three on the finish button
+  const lens = new THREE.PerspectiveCamera(30, 1, 1, 1400), eye = new THREE.Vector3(), at = new THREE.Vector3();
+  const all = document.createElement('canvas'), g = all.getContext('2d');
   all.width = all.height = 256;
   g.fillStyle = '#eef1f6';
   g.fillRect(0, 0, 256, 256);
   renderer.setSize(480, 480, false);
-  floor.visible = false;
   CFG.levels.filter((l) => levels[l.id]).forEach((l, i) => {
     useLevel(l.id);
     creature.pose(restPose(CFG));
     creature.update(0, 0, 0);
     course.update(0, 0);
     setFog(1);
-    renderer.render(scene, lens); // (once whole, so everything in it is ready to draw when the wall breaks)
-    const face = creature.face(eye, at), hidden = [], clear = face.solid ? creature.sets.map((s) => [s.mesh, s.mesh.material, s.shape]) : [];
-    for (const [mesh, , shape] of clear) mesh.material = kit().solid[shape]; // (see-through tiles don't show up on a plain color)
-    if (face.only) level.group.traverse((o) => { if (o.isMesh && o.visible && !face.only.includes(o)) { o.visible = false; hidden.push(o); } });
-    scene.background.set(l.card);
-    scene.fog.color.set(l.card);
-    scene.fog.near = face.fog[0]; scene.fog.far = face.fog[1];
+    fitCircle(level.whole, lens, { intro: { circleUp: l.view.up, circleFill: l.view.fill } })(THREE.MathUtils.degToRad(l.view.from), eye, at);
     lens.position.copy(eye);
     lens.lookAt(at);
+    renderer.render(scene, lens); // (once as it is, so everything in it is ready to draw when the wall breaks…
+    const clear = creature.sets.map((s) => [s.mesh, s.mesh.material, s.shape]); // …and once for the picture, with solid tiles: this small, see-through ones are a blur)
+    for (const [mesh, , shape] of clear) mesh.material = kit().solid[shape];
     renderer.render(scene, lens);
-    for (const o of hidden) o.visible = true;
     for (const [mesh, was] of clear) mesh.material = was;
     document.querySelector(`.card[data-level="${l.id}"] img`).src = renderer.domElement.toDataURL('image/jpeg', 0.9);
     const [x, y] = [[70, 74], [186, 74], [128, 180]][i];
@@ -279,9 +282,6 @@ function drawPictures() {
     g.restore();
   });
   document.querySelector('#picklevel img').src = all.toDataURL('image/png');
-  scene.background.set(BG);
-  scene.fog.color.copy(fogWas);
-  floor.visible = true;
   wall.build(0); // (drawn once now, so it doesn't stutter the first time it's seen)
   renderer.render(scene, lens);
   wall.clear();
@@ -529,7 +529,7 @@ function toPick(fromWho = false) {
   pick.moved = false;
   pick.enter();
   rig.use(vehicles.car.lamps[0], vehicles.train.lamps[0]);
-  rig.bright = CFG.finish.lamps;
+  rig.bright = CFG.screens.lamps;
   enter('pick', 'Pick your ride!');
 }
 let lastShowOff = -9;
@@ -837,6 +837,7 @@ function tick(dt) {
   runTimers();
   const auto = params.has('auto');
   wall.update(dt);
+  floor.material.color.lerp(level.scenery.floor, Math.min(1, dt * 6));
   // nothing behind the wall can be seen, so it isn't drawn, and holds still
   const seen = level.group.visible = !(wall.up && stage.arrived);
   if (seen) course.update(dt, t);

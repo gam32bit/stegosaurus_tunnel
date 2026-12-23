@@ -2,5 +2,30 @@
   "cheer": [],
   "boost": [],
   "roar": [],
-  "finish": []
+  "finish": [],
+  "cow": [
+    "cow-1"
+  ],
+  "pig": [
+    "pig-1"
+  ],
+  "hen": [
+    "hen-1"
+  ],
+  "horse": [
+    "horse-1"
+  ],
+  "statue": [
+    "statue-1"
+  ],
+  "farmer": [],
+  "rooster": [
+    "rooster-1"
+  ],
+  "dog-start": [
+    "dog-start-1"
+  ],
+  "dog-end": [
+    "dog-end-1"
+  ]
 }

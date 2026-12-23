@@ -14,6 +14,7 @@ import { YELLOW_PROFILE, YELLOW_HALF_LEN } from '../src/vehicles/yellow.js';
 import { BLUE_PROFILE, BLUE_HALF_LEN } from '../src/vehicles/blue.js';
 import { planCourse, CourseBrain, wallTiles } from '../src/checkpoints.js';
 import { bendLean } from '../src/camera.js';
+import { checkWeave } from './weave.mjs';
 import { planIntro, creatureFrame, IntroClock, headAt, introTimes, restPose, RIDE_POSE } from '../src/intro.js';
 
 let failures = 0;
@@ -39,7 +40,7 @@ const VEHICLES = [
   { name: 'yellow', profile: YELLOW_PROFILE, halfLen: YELLOW_HALF_LEN, camH: CFG.yellow.camHeight, camLook: CFG.yellow.camLookUp },
   { name: 'blue', profile: BLUE_PROFILE, halfLen: BLUE_HALF_LEN, camH: CFG.blue.camHeight, camLook: CFG.blue.camLookUp },
 ];
-for (const v of VEHICLES) v.maxLane = laneLimit(shape.halfWidthAt, v.profile, CFG.maxLaneOffset);
+for (const v of VEHICLES) v.maxLane = laneLimit(shape, v.profile, CFG.stego.weave);
 const maxLane = VEHICLES[0].maxLane; // the boost checks below use the car
 
 // ---- the track -------------------------------------------------------------
@@ -224,7 +225,7 @@ const headClear = (() => {
       const back = c.dist + boost * CFG.boost.pullBack;
       const [leanCam, leanLook] = bendLean(track.curvature(s), back + c.lookAhead, c); // as the camera does
       track.toWorld(s - back, -lane * c.follow + leanCam, v.camH + boost * 0.12, cam);
-      for (const [ts, tl, ty] of [[s, -lane, 0.6], [s + c.lookAhead, -lane * 0.5 + leanLook, v.camLook]]) {
+      for (const [ts, tl, ty] of [[s, -lane, 0.6], [s + c.lookAhead, -lane * c.lookAcross + leanLook, v.camLook]]) {
         track.toWorld(ts, tl, ty, tgt);
         for (let f = 0; f < 0.95; f += 0.1) { // f = 0 is the camera itself
           q.lerpVectors(cam, tgt, f);
@@ -237,9 +238,33 @@ const headClear = (() => {
   check('the camera always sees the vehicle through the tunnel, never through a wall', worst > 0, `tightest ${worst.toFixed(2)} m (${at})`);
 }
 
+// ---- nothing stands in his way ------------------------------------------------
+// every real tile of the creature, as it is in the ride (head down, mouth open), against
+// every vehicle as far over as it goes: the jaws, the walls, and the spikes he comes out between
+{
+  const L = layoutStego(track, CFG), W = new THREE.Matrix4(), tri = new THREE.Triangle(), q = new THREE.Vector3(), p = new THREE.Vector3(), tiles = [];
+  poseHead(L, RIDE_POSE);
+  L.root.updateMatrixWorld(true);
+  for (const [name, set] of Object.entries(L.sets)) for (const t of set.tiles) {
+    W.multiplyMatrices(t.node.matrixWorld, t.local);
+    const pts = SHAPES[name].pts.map(([x, y]) => new THREE.Vector3(x, y, 0).applyMatrix4(W)), mid = pts.reduce((a, b) => a.add(b), new THREE.Vector3()).divideScalar(pts.length);
+    tiles.push({ name, pts, mid, r: Math.max(...pts.map((a) => a.distanceTo(mid))) });
+  }
+  let worst = 1, at = '';
+  for (const v of VEHICLES) for (let s = 0; s < m.end; s += 1) for (const side of [1, -1]) for (const [h, hw] of v.profile) {
+    track.toWorld(s, side * (v.maxLane + hw), Math.max(0.4, h), p);
+    for (const t of tiles) if (t.mid.distanceTo(p) - t.r < worst) for (let i = 1; i < t.pts.length - 1; i++) {
+      const d = tri.set(t.pts[0], t.pts[i], t.pts[i + 1]).closestPointToPoint(p, q).distanceTo(p);
+      if (d < worst) { worst = d; at = `${v.name} at ${s} m vs a ${t.name}`; }
+    }
+  }
+  check('nothing stands in his way, for any vehicle, as far over as it goes', worst > 0.25, worst === 1 ? 'nothing within a meter' : `closest ${worst.toFixed(2)} m: ${at}`);
+  checkWeave(check, { track, items: planCourse(CFG), shape, cam: CFG.cam, cfg: CFG, vehicles: VEHICLES });
+}
+
 // ---- staying inside the tunnel ---------------------------------------------
 for (const v of VEHICLES) {
-  check(`${v.name}: weave room is visible but fits`, v.maxLane > 0.6 && v.maxLane <= CFG.maxLaneOffset, `±${v.maxLane.toFixed(2)} m`);
+  check(`${v.name}: weave room is visible but fits`, v.maxLane > 3 && v.maxLane <= CFG.stego.weave, `±${v.maxLane.toFixed(2)} m`);
   for (const [h, hw] of v.profile)
     check(`${v.name} fits at height ${h}`, v.maxLane + hw <= shape.halfWidthAt(h) - 0.1,
       `${(v.maxLane + hw).toFixed(2)} vs wall at ${shape.halfWidthAt(h).toFixed(2)}`);

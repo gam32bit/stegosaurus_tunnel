@@ -4,8 +4,8 @@ import { TileSet, place, kit, PALETTE, TILE, seeded, colorPicker } from './tiles
 // Checkpoints alternate: a glowing GATE (an arch of light-up tiles lining the
 // tunnel) and a smash-through WALL (real, full-size triangles filling the
 // tunnel, that bursts when he hits it). Both span the whole tunnel, so he can't miss one.
-// Every checkpoint lights a pip; on the third, a rainbow PAD appears ahead,
-// and driving over it starts the boost.
+// Each of the three checkpoints before a rainbow PAD lights a pip; with the third the
+// pad appears ahead, and driving over it starts the boost.
 
 // ---- the plan (pure data — the smoke test checks it) --------------------
 // at = { checkpoints, pads } for a level with its own (the barn: cfg.barn);
@@ -20,6 +20,9 @@ export function planCourse(cfg, at = cfg.course) {
 }
 
 // ---- the rules (pure logic — feed it how far the car's nose has got) ----
+// The pips count down to the next pad: they're full on the last checkpoint before it,
+// and that's when it appears. (With more than three before it, the first ones light
+// none; with fewer, he starts with some of them lit already.)
 export class CourseBrain {
   constructor(items, need = 3) {
     this.items = items;
@@ -47,14 +50,12 @@ export class CourseBrain {
         }
         continue; // an un-earned pad isn't there at all
       }
-      this.meter = Math.min(this.need, this.meter + 1);
+      const left = this.items.slice(this.next).findIndex((p) => p.kind === 'pad'); // how many more before the next pad (-1: no more pads)
+      this.meter = left < 0 ? Math.min(this.need, this.meter + 1) : Math.max(0, this.need - left);
       ev.push({ type: it.kind, item: it, meter: this.meter });
-      if (this.meter === this.need && !this.padReady) {
-        const pad = this.items.slice(this.next).find((p) => p.kind === 'pad');
-        if (pad) {
-          this.padReady = pad;
-          ev.push({ type: 'reveal', item: pad });
-        }
+      if (left === 0) {
+        this.padReady = this.items[this.next];
+        ev.push({ type: 'reveal', item: this.padReady });
       }
     }
     return ev;
@@ -83,7 +84,7 @@ export function wallTiles({ T, N, H }) {
 // a gate's small tiles, lining the inside of the A: up one wall, over the top,
 // down the other. (A creature's shape can bring its own gateTiles() and
 // wallTiles(), if it isn't an A-frame: the barn's does.)
-function gateTiles({ H, lean, halfWidthAt }) {
+export function gateTiles({ H, lean, halfWidthAt }) {
   const per = 5, size = 0.66, tiles = [];
   for (const side of [1, -1])
     for (let j = 0; j < per; j++) {

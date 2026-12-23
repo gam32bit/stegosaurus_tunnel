@@ -26,6 +26,7 @@ for way in upright sideways; do queue flow-$way node $S/flow.mjs "$OUT/flow" $wa
 queue engines node $S/sound.mjs 3,5
 queue songs node $S/sound.mjs 7
 queue voices node $S/sound.mjs 8,9
+queue recordings node $S/sound.mjs 10
 queue intro node $S/intro.mjs "$OUT/intro"
 queue countdown node $S/countdown.mjs "$OUT/countdown"
 queue replay node $S/replay.mjs "$OUT/replay"
@@ -41,7 +42,7 @@ run chugs node $S/sound.mjs 6 # (counts a train's chugs in real time: it needs t
 BAD=0
 # (replay only prints what happened, ride by ride: it's fine if the page had no errors)
 grep -q 'errors: none' "$OUT/replay.txt" || echo 1 > "$OUT/replay.exit"
-for name in smoke smoke-barn smoke-track {flow,track,barn}-{upright,sideways} intro countdown replay perf-{rides,levels} engines chugs songs voices; do
+for name in smoke smoke-barn smoke-track {flow,track,barn}-{upright,sideways} intro countdown replay perf-{rides,levels} engines chugs songs voices recordings; do
   N=$(grep -c PASS "$OUT/$name.txt"); [ "$N" = 0 ] && N="no errors" || N="$N passed"
   if [ "$(cat "$OUT/$name.exit")" = 0 ]; then echo "ok      $name  ($N, $(cat "$OUT/$name.secs") s)"
   else BAD=1; echo "FAILED  $name"; grep -h "FAIL\|ERR" "$OUT/$name.txt" || tail -n 5 "$OUT/$name.txt"; fi

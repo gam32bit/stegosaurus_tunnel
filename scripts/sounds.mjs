@@ -6,9 +6,10 @@
 //   recordings/roar/     the creature's roars (the intro, and a happy one at the finish)
 //   recordings/finish/   out of the tail                ("You did it!")
 // and for the farm, whoever's best at a moo:
-//   recordings/cow/  pig/  hen/  horse/  farmer/  rooster/   (the rooster is the barn's
-//                        roar: it crows in the intro and at the finish. The horse is in
-//                        the barn, and it's every horse at the race track)
+//   recordings/cow/  pig/  hen/  horse/  statue/  farmer/  rooster/   (the rooster is
+//                        the barn's roar: it crows in the intro and at the finish. The
+//                        horse is the one in the barn, and the four he races; the statue
+//                        is the big tile horse at the race track)
 // and for the dog, when he's the driver:
 //   recordings/dog-start/   when he's picked
 //   recordings/dog-end/     when he's jumped out at the finish
@@ -22,9 +23,10 @@
 // reads that list on its first tap. To drop a clip, delete its mp3 and run
 // this again. recordings/ itself never leaves this machine (.gitignore).
 //
-// The other drivers' lines (DRIVERS, below) are cut from the phone videos in
-// references/ in the same way: one when he picks them (<name>-start.mp3), one
-// when they've jumped out at the finish (<name>-end.mp3). Only the sound is kept.
+// The drivers' lines and the farm's animals (VIDEOS, below) are cut from the phone
+// videos in references/ in the same way, one clip from each. A driver has one for when
+// he's picked (<name>-start.mp3) and one for when he's jumped out at the finish
+// (<name>-end.mp3). Only the sound is kept.
 //
 //   node scripts/sounds.mjs [recordings-dir] [sounds-dir]   (defaults: recordings public/sounds)
 import { spawnSync } from 'node:child_process';
@@ -32,12 +34,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const ANIMALS = ['cow', 'pig', 'hen', 'horse', 'farmer', 'rooster'];
+const ANIMALS = ['cow', 'pig', 'hen', 'horse', 'statue', 'farmer', 'rooster'];
 const GROUPS = ['cheer', 'boost', 'roar', 'finish', ...ANIMALS, 'dog-start', 'dog-end'];
-const DRIVERS = {
+const VIDEOS = { // clip: the video in references/ it's cut from
   'guy-start': 'guy_start.mp4', 'guy-end': 'guuy_end.mp4',
   'baby-start': 'baby_start.mp4', 'baby-end': 'baby_finish.mp4',
   'boy-start': 'baby_dylan_start.mp4', 'boy-end': 'baby_dylan_finish.mp4',
+  'dog-start-1': 'dog_start.mp4', 'dog-end-1': 'dog_end.mp4',
+  'rooster-1': 'barn_chicken.mp4', 'hen-1': 'chickens.mp4', 'cow-1': 'cows.mp4', 'pig-1': 'pigs.mp4',
+  'horse-1': 'horses.mp4', 'statue-1': 'horse_race.mp4',
 };
 const TARGET_MEAN = -20;  // dB, vroom's level
 const LIMIT = 0.9;        // the loudest peak allowed after leveling (of full scale)
@@ -148,8 +153,8 @@ for (const rel of memos) {
       (dur > 4 && group !== 'roar' && !ANIMALS.includes(group) ? '  — long: no other voice plays until it ends' : ''));
   });
 }
-// the drivers' lines, each one video, one clip
-for (const [file, video] of Object.entries(DRIVERS)) {
+// the drivers' lines and the animals, each one video, one clip
+for (const [file, video] of Object.entries(VIDEOS)) {
   const src = path.join(root, 'references', video), wav = path.join(tmp, 'whole.wav');
   if (!fs.existsSync(src)) { console.log(`skip  ${file}  (no references/${video}: whatever was made from it before stays)`); continue; }
   stderrOf(['-y', '-i', src, '-vn', '-ac', '1', '-ar', '44100', wav]);

@@ -24,7 +24,8 @@ The screens go: title → who's driving (three people and a dog) → which vehic
 blue car; the red, yellow and blue trains) → which level (the stegosaurus, the barn
 or the race track) → the race. On each, a tap anywhere picks whatever is nearest, and
 whatever the mouse or a finger touches gives a hop. A wall of tiles stands behind
-them, and breaks away once a level is picked.
+them, and breaks away once a level is picked. Each level's card shows the whole of it
+from the air (where from is `view`, in `levels` in `src/config.js`).
 The creature then comes alive (the camera circles it while it wags its tail, it
 roars, and it lowers its head to let him in; at the barn the animals call, the
 rooster on the roof crows, and the drawbridge comes down; at the race track the
@@ -50,6 +51,11 @@ running:
 The horses never win: they wait if he stops, and he passes the last of them just
 before the line. That's `oval.horses` in `src/config.js`.
 
+Behind each level is a simple painted scene: a jungle with volcanoes at sundown, farm
+fields, and the Kentucky Derby's grandstand. The colors are `scenery` in
+`src/config.js`; the shapes are in `src/scenery.js`. How far he can weave to each side
+is each level's `weave`, also in `src/config.js`.
+
 All the feel numbers (speed, taps, boost, steering, camera, sounds, the intro's
 timings) are in `src/config.js`, with a plain-language comment on each.
 
@@ -61,15 +67,17 @@ voices, and saved in `public/sounds/` with a `clips.json` list the game reads.
 Until a moment has clips, a made-up stand-in sound plays for it.
 `recordings/` itself is never committed.
 
-The farm has folders too: `recordings/cow/`, `pig/`, `hen/`, `horse/`, `farmer/` and
-`rooster/` (the rooster crows in the intro and at the finish; the horse is in the barn,
-and every horse at the race track). One with several clips picks a different one each
-time. The dog's lines go in `recordings/dog-start/` (when he's picked) and
-`recordings/dog-end/` (at the finish); until then he barks.
+The drivers' lines (`guy-start.mp3`, `guy-end.mp3` and so on: one when a driver is
+picked, one at the finish; the dog's too) and the farm's animals are cut by the same
+command from the phone videos in `references/` named at the top of `scripts/sounds.mjs`.
+The rooster on the barn's roof, the hens, pigs, cows and horse inside it, and the big
+tile horse at the race track (`statue`) each have their own; the four horses he races
+use the barn horse's, each at its own pitch (`pitch`, in `oval.horses` in
+`src/config.js`). The farmer has none yet, so he whistles.
 
-The other drivers' lines (`guy-start.mp3`, `guy-end.mp3` and so on: one when a driver is
-picked, one at the finish) are cut by the same command from the phone videos in
-`references/` named at the top of `scripts/sounds.mjs`.
+They have folders too, for more: `recordings/cow/`, `pig/`, `hen/`, `horse/`, `statue/`,
+`farmer/`, `rooster/`, `dog-start/` and `dog-end/`. One with several clips picks a
+different one each time.
 
 Three more sounds are always there: `crash.mp3` (bursting through a wall), and
 `train-song.mp3` and `yellow-song.mp3` (the red and yellow trains' tunes during a

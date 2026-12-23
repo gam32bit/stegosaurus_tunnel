@@ -30,7 +30,7 @@ The approved plan lives at
 - `npm run check` — everything: smoke plus the real game in a hidden browser
   (about two and a half minutes; it runs its parts side by side and prints one line for each).
 - `npm run build` — production build into `dist/`.
-- `npm run sounds` — voice memos in `recordings/<cheer|boost|roar|finish, or cow|pig|hen|horse|farmer|rooster|dog-start|dog-end>/` →
+- `npm run sounds` — voice memos in `recordings/<cheer|boost|roar|finish, or cow|pig|hen|horse|statue|farmer|rooster|dog-start|dog-end>/` →
   leveled mp3s + `clips.json` in `public/sounds/` (family voices: show Joseph
   the file list before staging any of them).
 - npm's default cache is read-only in the sandbox: use

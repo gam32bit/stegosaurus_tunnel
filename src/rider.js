@@ -13,13 +13,14 @@ import * as THREE from 'three';
 // tapping during a boost can never cut it short. (vroom's boost most likely
 // fizzled because each tap and each held frame pulled speed back to cruise.)
 
-// How far the vehicle may weave either side of center. The tunnel narrows
+// How far the vehicle may weave either side of center on this level. A tunnel narrows
 // toward the top, so every height on the vehicle's outline is checked:
-// profile = [[height, half-width], …]. The answer is the wish (cfg) or the
-// tightest fit, whichever is smaller.
-export function laneLimit(halfWidthAt, profile, wish, margin = 0.12) {
+// profile = [[height, half-width], …]; shape.clear = how much to keep off the
+// walls (the gates' tiles stick out of them). The answer is the level's wish
+// (config: weave) or the tightest fit, whichever is smaller.
+export function laneLimit(shape, profile, wish) {
   let fit = Infinity;
-  for (const [h, hw] of profile) fit = Math.min(fit, halfWidthAt(h) - hw - margin);
+  for (const [h, hw] of profile) fit = Math.min(fit, shape.halfWidthAt(h) - hw - shape.clear);
   return Math.max(0, Math.min(wish, fit));
 }
 
@@ -97,8 +98,10 @@ export class Rider {
     if (this.s > m.end - 1) { this.s = m.end - 1; this.speed = 0; }
 
     const prev = this.lane;
-    const want = THREE.MathUtils.clamp(this.steer, -1, 1) * this.maxLane;
-    this.lane += (want - this.lane) * Math.min(1, dt * cfg.laneResponse);
+    // (past the finish he comes back to the middle as he rolls to a stop: the party's there)
+    const want = this.finished ? 0 : THREE.MathUtils.clamp(this.steer, -1, 1) * this.maxLane;
+    const most = Math.min(cfg.laneSpeed, cfg.laneSlip * this.speed) * dt;
+    this.lane += THREE.MathUtils.clamp((want - this.lane) * Math.min(1, dt * cfg.laneResponse), -most, most);
     this.lane = THREE.MathUtils.clamp(this.lane, -this.maxLane, this.maxLane);
     this.laneVel = dt > 0 ? (this.lane - prev) / dt : 0;
     this._pose();
