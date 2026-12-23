@@ -154,30 +154,40 @@ if (part(6)) {
   // the train's sounds are timed by the sound clock, so it runs in real time:
   // 6 seconds of driving, tapping gently, then hammering. (Its song plays in
   // place of the steady chug, so what's left is one chuff per tap.)
-  const live = async (every, v = 'train') => {
+  const live = async (every, v, page) => {
     await page.goto(`http://localhost:5199/?v=${v}`);
     await page.waitForFunction(() => window.__game);
     return page.evaluate((every) => new Promise((res) => {
       const g = window.__game;
       g.sfx.unlock();
+      let chugs = 0; // the steady chugging, apart from the taps' chuffs
+      const chug = g.sfx.chug;
+      g.sfx.chug = function (...a) { chugs++; return chug.apply(this, a); };
       g.tap();
       const m0 = { ...window.__made }, t0 = performance.now(), s0 = g.rider.s;
       const id = setInterval(() => g.tap(), every);
       setTimeout(() => {
         clearInterval(id);
         const secs = (performance.now() - t0) / 1000;
-        res({ src: window.__made.src - m0.src, secs, speed: g.rider.speed, moved: g.rider.s - s0 });
+        res({ src: window.__made.src - m0.src, chugs, secs, speed: g.rider.speed, moved: g.rider.s - s0 });
       }, 6000);
     }), every);
   };
-  const calm = await live(150), mash = await live(10);
+  // (the red train and the blue one side by side, each on its own page)
+  const page2 = await ctx.newPage();
+  await page2.addInitScript(() => {
+    window.__made = { osc: 0, src: 0 };
+    const P = AudioContext.prototype, b = P.createBufferSource;
+    P.createBufferSource = function () { window.__made.src++; return b.call(this); };
+  });
+  const [calm, blue] = await Promise.all([live(150, 'train', page), live(150, 'blue', page2)]);
+  const [mash, wild] = await Promise.all([live(10, 'train', page), live(10, 'blue', page2)]);
   console.log(`      train, tapping gently: ${(calm.src / calm.secs).toFixed(1)} hisses a second; hammering: ${(mash.src / mash.secs).toFixed(1)} a second (speed ${mash.speed.toFixed(0)})`);
   check('train: every tap still gives a chuff over the song', calm.src / calm.secs >= 4, `${(calm.src / calm.secs).toFixed(1)} a second`);
   check('train: hammering doesn\'t turn it into a buzz (≤ 25 hisses a second)', mash.src / mash.secs <= 25, `${(mash.src / mash.secs).toFixed(1)} a second`);
   // the blue train has no song: it chugs steadily as it rolls, and chuffs with each tap
-  const blue = await live(150, 'blue'), wild = await live(10, 'blue');
   console.log(`      blue train, tapping gently: ${(blue.src / blue.secs).toFixed(1)} hisses a second; hammering: ${(wild.src / wild.secs).toFixed(1)} a second`);
-  check('blue train: chugs by itself on top of the chuffs', blue.src / blue.secs > calm.src / calm.secs + 1, `${(blue.src / blue.secs).toFixed(1)} a second, the red one ${(calm.src / calm.secs).toFixed(1)}`);
+  check('blue train: chugs steadily by itself; the red one leaves that to its song', blue.chugs >= 6 && calm.chugs === 0, `${blue.chugs} chugs in ${blue.secs.toFixed(0)} s, the red one ${calm.chugs}`);
   check('blue train: hammering doesn\'t turn it into a buzz (≤ 35 hisses a second)', wild.src / wild.secs <= 35, `${(wild.src / wild.secs).toFixed(1)} a second`);
   await ctx.close();
 }
@@ -258,7 +268,8 @@ if (part(8)) {
   await page.evaluate(() => { window.__game.advance(0.2); window.__game.start(); });
   await page.waitForFunction(() => window.__game.sfx.clips.size >= 9, null, { timeout: 15000 }).catch(() => {});
   const have = await page.evaluate(() => [...window.__game.sfx.clips.keys()].sort().join(', '));
-  check('all nine recordings load', have === 'baby-end, baby-start, boy-end, boy-start, crash, guy-end, guy-start, train-song, yellow-song', have);
+  const nine = ['baby-end', 'baby-start', 'boy-end', 'boy-start', 'crash', 'guy-end', 'guy-start', 'train-song', 'yellow-song'];
+  check('all nine recordings load', nine.every((n) => have.split(', ').includes(n)), have); // (and any he's added since)
   await page.evaluate(() => window.__game.advance(2.2));
   await page.evaluate(() => { window.__game.chooseWho('guy'); window.__game.advance(0.3); });
   check('picking Guy plays Guy\'s line', (await names()) === 'guy-start', await names());
@@ -284,6 +295,47 @@ if (part(8)) {
   check('at the finish Baby Dylan says his finish line, once', (await names(before)) === 'boy-end', await names(before));
   await page.evaluate(() => window.__game.rideAgain());
   check('ride again cuts it off', (await said(before))[0].stopped);
+  await ctx.close();
+}
+// 9. the barn's animals: each one's made-up stand-in is worked out here without
+// playing it, to see how loud and how long it is; then a pretend recording (a plain
+// tone) must take the cow's place, and nobody else's.
+if (part(9)) {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });
+  const page = await ctx.newPage();
+  const clips = JSON.parse((await import('node:fs')).readFileSync(new URL('../../public/sounds/clips.json', import.meta.url), 'utf8'));
+  await page.route('**/sounds/clips.json', (r) => r.fulfill({ json: { ...clips, cow: ['cow-pretend'] } }));
+  const tone = Buffer.alloc(44 + 2 * 44100 * 0.5); // half a second of an A, as a .wav
+  tone.write('RIFF', 0); tone.writeUInt32LE(tone.length - 8, 4); tone.write('WAVEfmt ', 8); tone.writeUInt32LE(16, 16); tone.writeUInt16LE(1, 20); tone.writeUInt16LE(1, 22);
+  tone.writeUInt32LE(44100, 24); tone.writeUInt32LE(88200, 28); tone.writeUInt16LE(2, 32); tone.writeUInt16LE(16, 34); tone.write('data', 36); tone.writeUInt32LE(tone.length - 44, 40);
+  for (let i = 0; i < 22050; i++) tone.writeInt16LE(Math.round(8000 * Math.sin((i / 44100) * 440 * 2 * Math.PI)), 44 + 2 * i);
+  await page.route('**/sounds/cow-pretend.mp3', (r) => r.fulfill({ contentType: 'audio/wav', body: tone }));
+  await page.goto('http://localhost:5199/?freeze&level=barn');
+  await page.waitForFunction(() => window.__game);
+  const heard = await page.evaluate(async () => {
+    const g = window.__game, res = {}, level = (d) => { let sum = 0, n = 0, peak = 0, end = 0; for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); peak = Math.max(peak, a); if (a > 0.01) { end = i; sum += a * a; n++; } } return { db: 10 * Math.log10(sum / Math.max(1, n)), peak, secs: end / 44100 }; };
+    for (const kind of ['rooster', 'hen', 'pig', 'sheep', 'duck', 'cow', 'horse']) {
+      const s = Object.create(g.sfx);
+      Object.assign(s, { ctx: new OfflineAudioContext(1, 44100 * 3, 44100), calls: new Map(), clips: new Map(), last: {}, _ensure: () => true });
+      s.animal(kind);
+      res[kind] = level((await s.ctx.startRendering()).getChannelData(0));
+    }
+    return res;
+  });
+  for (const [kind, h] of Object.entries(heard))
+    check(`the ${kind}'s stand-in is loud enough, and not too loud or too long`, h.db > -26 && h.db < -10 && h.peak < 0.95 && h.secs > 0.4 && h.secs < 2.2, `${h.db.toFixed(0)} dB, peak ${h.peak.toFixed(2)}, ${h.secs.toFixed(1)} s (recordings are leveled to -20 dB)`);
+  await page.evaluate(() => window.__game.sfx.unlock());
+  await page.waitForFunction(() => window.__game.sfx.clips.has('cow-pretend'), null, { timeout: 15000 }).catch(() => {});
+  const who = await page.evaluate(() => {
+    const s = window.__game.sfx, made = [], real = s._standIn;
+    s._standIn = function (kind, ...a) { made.push(kind); return real.call(this, kind, ...a); };
+    for (const k of ['cow', 'pig']) { s.animal(k); s.animal(k); } // (the second call comes while it's still calling)
+    const calling = [...s.calls.keys()].join(), busy = s.busyUntil > s.ctx.currentTime;
+    s.hush();
+    return { made: made.join(), calling, busy, after: s.calls.size };
+  });
+  check("a recording takes the stand-in's place, just for that animal", who.made === 'pig' && who.calling === 'cow,pig', JSON.stringify(who));
+  check('…an animal never keeps a cheer waiting, and all of them stop when he leaves', !who.busy && who.after === 0);
   await ctx.close();
 }
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');

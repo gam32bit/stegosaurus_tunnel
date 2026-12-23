@@ -50,6 +50,9 @@ export class TunnelCam {
     this._fromLook = new THREE.Vector3();
   }
 
+  // on this level's track, with its own camera settings (config: cam)
+  use(track, c) { this.track = track; this.c = c; }
+
   // ride height for this vehicle: { height, lookUp }
   fit(v) { this.height = v.height; this.lookUp = v.lookUp; }
 

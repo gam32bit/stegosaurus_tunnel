@@ -153,6 +153,50 @@ export const CFG = {
     plateColors: ['yellow', 'orange', 'red', 'pink'],  // the plates
   },
 
+  // ---- the barn, and the road down through it (track.js draws the line).
+  // A straight ramp climbs to the window under the roof; then the road winds
+  // left and right in figure-eights, dropping a storey between one loop and the
+  // next, and comes out of the big doors in the barn's side.
+  barn: {
+    tile: 4,                // magnet-tile size (as the stegosaurus's)
+    wide: 16, long: 28,     // the barn, in tiles
+    storeys: 4,             // how many floors, counting the ground and the hayloft under the roof
+    storey: 2,              // how tall each one is, in tiles
+    ramp: 112,              // the ramp up to the window (m). Shorter is steeper: it's 14° now
+    // the road inside, from the window to the doors: 'straight', how many meters;
+    // or 'left'/'right', how many degrees, and how wide a turn (radius, m).
+    // (It has to come out of the middle of the doors: the smoke test checks.)
+    road: [
+      ['straight', 26.12], ['right', 26, 26], ['straight', 25.227],
+      ['left', 250, 19],                      // round the hayloft (wider: he's boosting)
+      ['straight', 29.453],
+      ['right', 268, 16],                     // round the third floor
+      ['straight', 26.27],
+      ['left', 268, 16],                      // round the second floor
+      ['straight', 6.156],
+      ['right', 134, 18],                     // round the ground floor…
+      ['straight', 12.748],                   // …and out of the doors
+    ],
+    bendEase: 8,            // how gently each bend starts and ends (m)
+    drops: [149, 255, 357], // where the road starts down to the next floor (m past the window)…
+    dropLength: 42,         // …and how long each way down is (shorter = steeper)
+    // where the gates and walls go (as course.checkpoints), and the boost pads. The
+    // first three climb the ramp, so the first boost shoots him up it and he
+    // CRASHES in through the window: that wall is the window. The second boost
+    // takes him down the last way to the ground, and out of the doors
+    checkpoints: [30, 54, 78, 126, 322, 424],
+    pads: [104, 494],
+    runway: 10,             // the finish line is this far outside the doors (m)
+    // colors, by name (see bodyColors above): the walls and roof are the ones in
+    // the barn you built together
+    wallColors: ['orange', 'red', 'yellow', 'pink', 'purple'],
+    roofColors: ['blue', 'teal', 'sky'],
+    fenceSplay: 60,         // how far the fence of triangles along the road leans out (degrees)
+    // the camera, where it differs from cam below: no tunnel walls to keep clear
+    // of, so it needn't lean out of the bends; and it can see further
+    cam: { turnSwing: 0, fogStart: 150, fogEnd: 700 },
+  },
+
   // ---- chase camera, kept INSIDE the tunnel
   cam: { dist: 4.9, height: 1.55, lookAhead: 4.5, lookUp: 0.6, follow: 0.4,
     fovPortrait: 72, fovLandscape: 60, damp: 6,
@@ -239,14 +283,17 @@ export const CFG = {
     leave: 1.4,             // seconds for the trap doors to swallow the others while the
                             // chosen one rides its ring to the start line
   },
-  // the levels, in order. One without `ready` shows as a "?" that shakes its
-  // head when he taps it: the place where the next creature will go
+  // the levels, in order. (One without `ready` would show as a "?" that shakes its
+  // head when he taps it: a place to keep for another one.)
   levels: [
     { id: 'stego', name: 'STEGOSAURUS', ready: true },
-    { id: 'next', name: 'COMING SOON', ready: false },
+    { id: 'barn', name: 'BARN', ready: true },
   ],
   level: {
     hold: 1.0,              // seconds the picked level's name shows before the camera flies off
+    swap: 1.6,              // …and, if it's not the one standing there, how long that one takes to
+                            // sink into the floor and the new one to rise out of it (s)
+    deep: 72,               // how far down they go (m): deeper than the tallest of them stands
   },
 
   // ---- getting in: the driver walks up and hops in, then the light counts down.

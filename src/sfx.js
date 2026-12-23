@@ -14,6 +14,9 @@ export const CLIP_GROUPS = {
   boost: [],     // driving onto the rainbow pad
   roar: [],      // the creature: the intro's roar, and the happy one at the finish
   finish: [],    // out of the tail ("you did it!")
+  // the barn's animals, each as he drives past it and in the intro; the rooster
+  // is the barn's "roar"
+  cow: [], pig: [], sheep: [], horse: [], hen: [], duck: [], rooster: [],
 };
 export const CLIP_GAIN = 0.9;
 
@@ -49,6 +52,8 @@ export class Sfx {
     this.roarNow = null; // the roar that's sounding right now (a skip cuts it off)
     this.sayWanted = null; // a driver's line asked for before its recording had loaded
     this.live = new Set(); // recorded clips playing or queued to play (a fresh ride silences them)
+    this.calls = new Map(); // the animals calling right now: which → { g, until }
+    this.animalsWait = 0;   // …and they're all quiet until then (s): a driver is talking
     this.eng = null;    // the car's engine voice, made once
     this.engAt = 0;
     this.lastChuff = 0;
@@ -144,7 +149,9 @@ export class Sfx {
     this.sayWanted = null;
     if (moment === 'start') this.quiet();
     if (!buf) { this.sayWanted = { who, moment, at: this.ctx.currentTime }; return 0; }
+    this._hushAnimals();
     this._speak(buf, 'driver');
+    this.animalsWait = this.busyUntil;
     return buf.duration;
   }
 
@@ -160,6 +167,8 @@ export class Sfx {
       try { c.src.stop(t + 0.15); } catch { /* already stopped */ }
     }
     this.live.clear();
+    this._hushAnimals();
+    this.animalsWait = 0;
     if (this.roarNow) { this.roarNow.gain.cancelScheduledValues(t); this.roarNow.gain.setTargetAtTime(0, t, 0.03); this.roarNow = null; }
     this.busyUntil = t;
   }
@@ -173,6 +182,7 @@ export class Sfx {
   // the intro was skipped: cut the roar off (and let the next voice speak)
   hush() {
     if (!this.ctx) return;
+    this._hushAnimals();
     const t = this.ctx.currentTime;
     if (this.roarNow) {
       const g = this.roarNow.gain;
@@ -648,6 +658,100 @@ export class Sfx {
     lfo.start(t);
     lfo.stop(t + dur + 0.05);
     this._noise(t, dur, 0.12, 'lowpass', 700, 1, null, bus);
+  }
+
+  // ---- the barn's animals ----
+  // One calls: a recording if there is one (public/sounds/cow-….mp3 and so on),
+  // or the made-up stand-in below. They aren't voices that take turns: a moo never
+  // makes a cheer wait, or the other way round. But they all hush while a driver
+  // says their line. loud: 0..1; happy = the finish. Returns how long it lasts (s).
+  animal(kind, { loud = 1, happy = false } = {}) {
+    if (!this._ensure()) return 0;
+    const t = this.ctx.currentTime, was = this.calls.get(kind);
+    if (t < this.animalsWait || (was && t < was.until)) return 0; // someone's talking, or it's still calling
+    const g = this.ctx.createGain();
+    g.connect(this.ctx.destination);
+    const ready = (CLIP_GROUPS[kind] ?? []).filter((n) => this.clips.has(n));
+    let dur;
+    if (ready.length) {
+      let pick = ready[(Math.random() * ready.length) | 0];
+      if (ready.length > 1 && pick === this.last[kind]) pick = ready[(ready.indexOf(pick) + 1) % ready.length];
+      this.last[kind] = pick;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.clips.get(pick);
+      src.connect(g);
+      src.start();
+      dur = src.buffer.duration;
+      g.gain.value = CLIP_GAIN * loud;
+    } else {
+      g.gain.value = loud;
+      dur = this._standIn(kind, t, g, happy ? 1.12 : 1);
+    }
+    this.calls.set(kind, { g, until: t + dur });
+    return dur;
+  }
+
+  _hushAnimals() {
+    const t = this.ctx.currentTime;
+    for (const { g } of this.calls.values()) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.03); }
+    this.calls.clear();
+  }
+
+  // the stand-ins. Each sound is a buzz whose pitch slides through `notes`
+  // ([seconds, Hz], …), shaped into a voice by a filter or two ([Hz, sharpness,
+  // how loud], …), with a wobble in loudness (trem) or in pitch (vib): [times a
+  // second, how much]. Returns how long it lasts (s).
+  _standIn(kind, t, out, k = 1) {
+    const cry = (at, notes, amp, mouth, { trem, vib, type = 'sawtooth', soft = 0.03 } = {}) => {
+      const c = this.ctx, t0 = t + at, dur = notes.at(-1)[0];
+      const o = c.createOscillator(), env = c.createGain(), shake = c.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(notes[0][1] * k, t0);
+      for (const [dt, f] of notes.slice(1)) o.frequency.linearRampToValueAtTime(f * k, t0 + dt);
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(amp, t0 + soft);
+      env.gain.setValueAtTime(amp, t0 + Math.max(soft, dur * 0.7));
+      env.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+      for (const [f, q, a] of mouth) {
+        const b = c.createBiquadFilter(), g = c.createGain();
+        b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; g.gain.value = a;
+        o.connect(b); b.connect(g); g.connect(shake);
+      }
+      const wobble = ([rate, depth], to) => { const l = c.createOscillator(), g = c.createGain(); l.frequency.value = rate; g.gain.value = depth; l.connect(g); g.connect(to); l.start(t0); l.stop(t0 + dur + 0.02); };
+      if (trem) { shake.gain.value = 1 - trem[1] / 2; wobble([trem[0], trem[1] / 2], shake.gain); }
+      if (vib) wobble(vib, o.detune);
+      shake.connect(env);
+      env.connect(out);
+      o.start(t0);
+      o.stop(t0 + dur + 0.02);
+      return at + dur;
+    };
+    if (kind === 'cow') return cry(0, [[0, 118], [0.3, 160], [1, 150], [1.6, 100]], 0.75, [[330, 2.5, 1], [720, 4, 0.5]], { soft: 0.18 }); // "mooo"
+    if (kind === 'pig') { // "oink oink"
+      for (const at of [0, 0.34]) { cry(at, [[0, 170], [0.1, 210], [0.24, 400]], 0.8, [[650, 3, 1], [1500, 5, 0.7]], { trem: [34, 0.9] }); this._noise(t + at, 0.16, 0.12, 'bandpass', 900, 2, null, out); }
+      return 0.6;
+    }
+    if (kind === 'sheep') return cry(0, [[0, 350], [0.2, 390], [1.05, 330]], 0.8, [[850, 3, 1], [1900, 5, 0.6]], { trem: [8.5, 0.85], vib: [8.5, 70], soft: 0.06 }); // "baa-a-a"
+    if (kind === 'hen') { // "bok bok bok ba-GAWK"
+      for (const at of [0, 0.17, 0.34]) cry(at, [[0, 460], [0.09, 330]], 0.6, [[1100, 2, 1]]);
+      return cry(0.55, [[0, 480], [0.1, 960], [0.2, 900], [0.38, 560]], 0.7, [[1300, 2, 1], [2600, 4, 0.4]]);
+    }
+    if (kind === 'duck') { // "quack quack quack"
+      [0, 0.24, 0.48].forEach((at, i) => cry(at, [[0, 300], [0.05, 270], [0.17, 190]], 0.95 - 0.15 * i, [[1050, 5, 1], [2400, 6, 0.9]]));
+      return 0.66;
+    }
+    if (kind === 'horse') { // "neigh-eh-eh-eh", and a snort
+      const end = cry(0, [[0, 620], [0.25, 1150], [0.7, 980], [1.5, 420]], 0.6, [[1300, 1.8, 1], [2700, 3, 0.5]], { trem: [12, 0.7], vib: [12, 160], soft: 0.08 });
+      this._noise(t + end + 0.05, 0.3, 0.16, 'lowpass', 900, 1, null, out);
+      return end + 0.35;
+    }
+    // the rooster: "cock-a-doodle-DOOOO"
+    const beak = [[1300, 1.8, 1], [2700, 3, 0.5]];
+    cry(0, [[0, 520], [0.13, 590]], 0.6, beak);
+    cry(0.17, [[0, 660], [0.1, 640]], 0.55, beak);
+    cry(0.31, [[0, 700], [0.13, 760]], 0.6, beak);
+    cry(0.48, [[0, 880], [0.18, 900]], 0.65, beak);
+    return cry(0.7, [[0, 900], [0.12, 1040], [0.55, 960], [0.95, 640]], 0.75, beak, { vib: [6, 25] });
   }
 
   // the jaw landing on the floor: a soft, deep thump

@@ -44,6 +44,7 @@ const PANE = 'rgba(255,255,255,0.28)';
 const RIM = 'rgba(255,255,255,0.95)';
 const BEVEL = 'rgba(255,255,255,0.62)';
 const MAGNET = 'rgba(18,18,24,0.92)';
+const SOLID_PANE = 0.35; // how bright the middle of a solid tile is, next to its rim
 
 function finishTexture(c) {
   const tex = new THREE.CanvasTexture(c);
@@ -149,7 +150,7 @@ export function kit() {
   if (shared) return shared;
   const art = {}, geo = {};
   for (const k of Object.keys(SHAPES)) { art[k] = tileArt(k); geo[k] = tileGeo(k); }
-  const lit = {}, glow = {};
+  const lit = {}, glow = {}, solid = {};
   for (const k of Object.keys(SHAPES)) {
     lit[k] = new THREE.MeshLambertMaterial({
       map: art[k], transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -162,12 +163,21 @@ export function kit() {
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.34;');
     };
+    // the same tile with something dark right behind it: it looks just like one
+    // over the dark floor, but nothing shows through. For the barn's floors and
+    // road (a storey seen through a storey is a tangle) and its animals.
+    solid[k] = new THREE.MeshLambertMaterial({ map: art[k], side: THREE.DoubleSide });
+    solid[k].onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb * SOLID_PANE, diffuseColor.rgb, diffuseColor.a); diffuseColor.a = 1.0;'.replace('SOLID_PANE', SOLID_PANE.toFixed(2)))
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.34;');
+    };
     glow[k] = new THREE.MeshBasicMaterial({
       map: art[k], transparent: true, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
     });
   }
-  shared = { art, geo, lit, glow };
+  shared = { art, geo, lit, glow, solid };
   return shared;
 }
 
@@ -289,6 +299,16 @@ export function pose({ x = 0, y = 0, z = 0, yaw = 0, roll = 0, pitch = 0 } = {})
   _q.setFromEuler(_e);
   return new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s.set(1, 1, 1));
 }
+
+// The same, from where the panel's corner (0, 0) sits and which way its u (along)
+// and v (up) edges run, all in the node's meters.
+const _N = new THREE.Vector3();
+export function frameOf(origin, U, V) {
+  _N.crossVectors(U, V);
+  return new THREE.Matrix4().makeBasis(U, V, _N).setPosition(origin);
+}
+export const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
+export const ALONG = v3(0, 0, 1), UP = v3(0, 1, 0), ACROSS = v3(1, 0, 0);
 
 // A small deterministic random source so the creature is the same every ride.
 export function seeded(seed = 7) {

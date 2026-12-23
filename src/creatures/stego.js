@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { TileSet, Tiler, seeded, colorPicker, TILE, PALETTE, TALL_H } from '../tiles.js';
+import { TileSet, Tiler, seeded, colorPicker, frameOf, v3, ALONG, UP, ACROSS, TILE, PALETTE, TALL_H } from '../tiles.js';
+import { Glow } from './glow.js';
 import { skullLength } from '../track.js';
 
 // The stegosaurus, built the way Dylan would build it: out of real magnet
@@ -50,7 +51,6 @@ export function stegoShape(cfg) {
   return { T, N, lean, b, H, halfWidthAt: (y) => Math.max(0, b * (1 - y / H)) };
 }
 
-const fract = (x) => x - Math.floor(x);
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -245,16 +245,6 @@ export function stegoOutline(track, cfg, plan = stegoPlan(track, cfg)) {
   }
   return out;
 }
-
-// A rigid panel frame for the Tiler, from where its corner (0, 0) sits and
-// which way its u (along) and v (up) edges run, all in the node's meters.
-const _N = new THREE.Vector3();
-function frameOf(origin, U, V) {
-  _N.crossVectors(U, V);
-  return new THREE.Matrix4().makeBasis(U, V, _N).setPosition(origin);
-}
-const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const ALONG = v3(0, 0, 1), UP = v3(0, 1, 0), ACROSS = v3(1, 0, 0);
 
 // Lays out the whole creature — nodes and tiles, no drawing — so the smoke
 // test can check every tile without a browser.
@@ -661,12 +651,7 @@ export function buildStego(scene, track, cfg) {
   for (const set of sets) set.build(scene);
 
   // ---- life: breathing, plus glow waves for checkpoints and the boost ----
-  const pulses = [];
-  let glowing = false;
-  // the roar's rainbow wave: a band of light running along the body from
-  // `from` at `speed` m/s (negative runs back toward the head)
-  let wave = null;
-  const waveAt = (t) => wave.from + wave.speed * (t - wave.t0);
+  const glow = new Glow(sets, m.mouth, m.bodyEnd);
   // the tail wag: the last stretch of tail (and its spikes and plates, which
   // stand on it) swishes side to side, most at the tip. Two kinds: the happy
   // little one at the finish, seen from close by, and the big slow one in the
@@ -706,41 +691,7 @@ export function buildStego(scene, track, cfg) {
     root.updateMatrixWorld(true);
     for (const set of sets) set.syncMatrices();
 
-    while (pulses.length && t - pulses[0].t0 > 2.5) pulses.shift();
-    let ws = null;
-    if (wave) {
-      ws = waveAt(t);
-      if (ws > m.bodyEnd + 80 || ws < m.mouth - 80) { wave = null; ws = null; }
-    }
-    if (!pulses.length && boostK <= 0 && !glowing && ws === null) return;
-    let any = false;
-    for (const set of sets) {
-      for (const tile of set.tiles) {
-        let g = 0, hue = 0;
-        if (boostK > 0) { // a rainbow that runs on ahead of the car
-          const d = tile.s - riderS;
-          g = boostK * 0.8 * Math.exp(-(((d - 22) / 42) ** 2));
-          hue = fract(tile.s * 0.012 - t * 0.8);
-        }
-        for (const p of pulses) {
-          const gp = p.k * Math.exp(-(((tile.s - p.s) / 9) ** 2)) * Math.exp(-(t - p.t0) * 2.2);
-          if (gp > g) { g = gp; hue = fract(tile.s * 0.03 + t * 0.6); }
-        }
-        if (ws !== null) {
-          // a bright front with a rainbow trail fading out behind it
-          const d = (tile.s - ws) * Math.sign(wave.speed); // + = still ahead of the front
-          const gw = d > 0 ? Math.exp(-((d / 7) ** 2)) : Math.exp(d / 34);
-          if (gw > g) { g = gw; hue = fract(tile.s * 0.011 - t * 0.7); }
-        }
-        if (g > 0.01) {
-          tile.glow = g;
-          (tile.tint ??= new THREE.Color()).setHSL(hue, 1, 0.62);
-          any = true;
-        } else tile.glow = 0;
-      }
-    }
-    for (const set of sets) set.syncColors();
-    glowing = any;
+    glow.update(t, riderS, boostK);
   }
 
   // world positions of the spike tips (for the finish's confetti poppers)
@@ -749,10 +700,10 @@ export function buildStego(scene, track, cfg) {
   return {
     root, shape, segs, head, hinge, jaw, eyes, plan, outline: stegoOutline(track, cfg, plan), sets, sq: L.sets.sq, tri: L.sets.tri, update, pose, spikeTips,
     jawOpen: L.mouthOpen, // the upper jaw's tilt when the mouth is wide open (the ride pose)
-    flash(s, t, k = 1) { pulses.push({ s, t0: t, k }); },
+    flash(s, t, k = 1) { glow.flash(s, t, k); },
     // a rainbow running along the whole body (the roar's, or the finish's)
-    wave(t, from = m.mouth, speed = cfg.intro.waveSpeed) { wave = { t0: t, from, speed }; },
-    get waving() { return wave !== null; },
+    wave(t, from = m.mouth, speed = cfg.intro.waveSpeed) { glow.run(t, from, speed); },
+    get waving() { return glow.waving; },
     // wag the tail: 'finish' stops by itself; 'intro' goes on until wagEnd()
     // lets it settle (over its `fall` seconds)
     wag(t, kind = 'finish') { wagStop(); wagging = { ...WAGS[kind], t0: t }; },
@@ -760,12 +711,8 @@ export function buildStego(scene, track, cfg) {
     get wagging() { return wagging !== null; },
     // straight back to standing still: no wave, no wag, every glow off
     calm() {
-      wave = null;
-      pulses.length = 0;
       wagStop();
-      for (const set of sets) for (const tile of set.tiles) tile.glow = 0;
-      for (const set of sets) set.syncColors();
-      glowing = false;
+      glow.off();
     },
   };
 }

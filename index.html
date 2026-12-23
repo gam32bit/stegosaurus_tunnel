@@ -110,7 +110,7 @@
     /* the levels: big picture cards, one above the other, or side by side on a phone lying down */
     #levels { position: fixed; left: 0; right: 0; top: calc(17vh + env(safe-area-inset-top)); justify-content: center; align-items: center;
               flex-direction: column; gap: 2.4vh; pointer-events: none; }
-    .card { --w: min(74vw, 40vh); pointer-events: auto; width: var(--w); padding: 0; border: calc(var(--w) * .022) solid #fff; border-radius: calc(var(--w) * .07); overflow: hidden;
+    .card { --w: min(74vw, 34vh); pointer-events: auto; width: var(--w); padding: 0; border: calc(var(--w) * .022) solid #fff; border-radius: calc(var(--w) * .07); overflow: hidden;
             background: #fff; cursor: pointer; font: inherit; color: #1d2230; box-shadow: 0 8px 28px rgba(0,0,0,.55);
             animation: cardin .5s cubic-bezier(.3,1.5,.5,1) both; }
     .card img { display: block; width: 100%; height: calc(var(--w) * .6); object-fit: cover; }
@@ -141,7 +141,7 @@
       #menu { justify-content: flex-start; padding: 0 calc(3vw + env(safe-area-inset-right)) 0 calc(3vw + env(safe-area-inset-left)); }
       #pickwho { margin-right: auto; }
       #levels { flex-direction: row; gap: 4vw; top: calc(20vh + env(safe-area-inset-top)); }
-      .card { --w: min(40vw, 58vh); }
+      .card { --w: min(38vw, 58vh); }
       .card.soon { --w: min(28vw, 40vh); }
     }
     #restart { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));

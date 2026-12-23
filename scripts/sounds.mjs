@@ -5,6 +5,9 @@
 //   recordings/boost/    onto the rainbow pad           ("Go go go!", "Zoooom!")
 //   recordings/roar/     the creature's roars (the intro, and a happy one at the finish)
 //   recordings/finish/   out of the tail                ("You did it!")
+// and for the barn's animals, whoever's best at a moo:
+//   recordings/cow/  pig/  sheep/  hen/  duck/  horse/  rooster/   (the rooster is the
+//                        barn's roar: it crows in the intro and at the finish)
 // (or start the file's name with the moment instead: "cheer go dylan.m4a").
 //
 // Each memo becomes one clip — or, if it has several takes with pauses
@@ -25,7 +28,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const GROUPS = ['cheer', 'boost', 'roar', 'finish'];
+const ANIMALS = ['cow', 'pig', 'sheep', 'hen', 'duck', 'horse', 'rooster'];
+const GROUPS = ['cheer', 'boost', 'roar', 'finish', ...ANIMALS];
 const DRIVERS = {
   'guy-start': 'guy_start.mp4', 'guy-end': 'guuy_end.mp4',
   'baby-start': 'baby_start.mp4', 'baby-end': 'baby_finish.mp4',
@@ -137,7 +141,7 @@ for (const rel of memos) {
     made.push(file);
     console.log(`made  ${file}.mp3  ${dur.toFixed(1)} s  (from ${rel}${parts.length > 1 ? `, take ${i + 1} of ${parts.length}` : ''}; ` +
       `level ${v.mean.toFixed(1)} → ${after.mean.toFixed(1)} dB average, peak ${after.max.toFixed(1)} dB)` +
-      (dur > 4 && group !== 'roar' ? '  — long: no other voice plays until it ends' : ''));
+      (dur > 4 && group !== 'roar' && !ANIMALS.includes(group) ? '  — long: no other voice plays until it ends' : ''));
   });
 }
 // the drivers' lines, each one video, one clip
@@ -154,4 +158,5 @@ fs.rmSync(tmp, { recursive: true, force: true });
 const list = Object.fromEntries(GROUPS.map((g) => [g, fs.readdirSync(outDir).filter((f) => f.startsWith(g + '-') && f.endsWith('.mp3')).map((f) => f.slice(0, -4)).sort()]));
 fs.writeFileSync(path.join(outDir, 'clips.json'), JSON.stringify(list, null, 2) + '\n');
 console.log(`\nclips.json: ${GROUPS.map((g) => `${list[g].length} ${g}`).join(', ')}`);
-for (const g of GROUPS) if (!list[g].length) console.log(`  (no ${g} clips: the stand-in sound plays for ${g})`);
+const none = GROUPS.filter((g) => !list[g].length);
+if (none.length) console.log(`(the made-up stand-in sound still plays for: ${none.join(', ')})`);

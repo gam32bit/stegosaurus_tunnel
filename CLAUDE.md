@@ -1,7 +1,7 @@
 # Stego
 
 A toddler tunnel-racing game (a Christmas 2026 gift for Dylan). The tunnels are
-living magnetic-tile creatures — a stegosaurus and a centipede ("the barn") —
+living magnetic-tile creatures — a stegosaurus and a four-storey barn (Dylan's name for the centipede toy) —
 and he drives the blue car or the train in through the mouth and out the tail.
 The approved plan lives at
 `~/.claude/plans/dreamy-snacking-panda-of-98d63bfc-4466-41f1-b126-23bea284b9cb.md`.
@@ -24,8 +24,10 @@ The approved plan lives at
   the phone). A server started inside Claude's sandbox is NOT reachable from
   the phone.
 - `npm run smoke` — headless logic tests (track bounds, boost, checkpoints).
+- `npm run check` — everything: smoke plus the real game in a hidden browser
+  (about a minute and a half; it runs its parts side by side and prints one line for each).
 - `npm run build` — production build into `dist/`.
-- `npm run sounds` — voice memos in `recordings/<cheer|boost|roar|finish>/` →
+- `npm run sounds` — voice memos in `recordings/<cheer|boost|roar|finish, or cow|pig|sheep|hen|duck|horse|rooster>/` →
   leveled mp3s + `clips.json` in `public/sounds/` (family voices: show Joseph
   the file list before staging any of them).
 - npm's default cache is read-only in the sandbox: use

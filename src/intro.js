@@ -163,33 +163,56 @@ export function fitCircle(outline, view, cfg) {
   };
 }
 
-// `view`: this screen, { fov (degrees, top to bottom), aspect (width / height) }.
-// `outline`: points all over the creature (stegoOutline), all of which stay on
-// the screen on the way round.
-export function planIntro(track, cfg, from, hold, view, outline) {
-  const T = introTimes(cfg, hold);
-  const m = track.marks, c = cfg.intro;
-  const F = creatureFrame(track);
-  // for the roar the camera is in front of the head, a little to one side, so
-  // the head is big and low on the screen with the plated back rising behind it
-  const pivot = F.head.clone().lerp(F.mid, 0.35);
+// The stegosaurus's views: for the roar the camera is in front of the head, a
+// little to one side, so the head is big and low on the screen with the plated
+// back rising behind it.
+export function stegoViews(track) {
+  const F = creatureFrame(track), pivot = F.head.clone().lerp(F.mid, 0.35);
+  const S = F.size.z / 234; // (sized for the stegosaurus; scales with a longer creature)
   const around = (deg, R, h) => {
     const d = F.axis.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(deg));
     return pivot.clone().addScaledVector(d, R).setY(h);
   };
   const toward = (k, y) => F.head.clone().lerp(F.mid, k).setY(y);
-  const S = F.size.z / 234; // (sized for the stegosaurus; scales with a longer creature)
+  return {
+    frame: F,
+    roar: { pos: around(14, 88 * S, 27 * S), look: toward(0.05, 8) },
+    roarIn: { pos: around(6, 68 * S, 21 * S), look: toward(0.02, 7) },
+  };
+}
+
+// The barn's: up level with the roof, in front, for the rooster on top of it to
+// crow. `picture` is the view on the level's card.
+export function barnViews({ plan: P }) {
+  const v = (x, y, z) => new THREE.Vector3(x, y, P.front + z);
+  return {
+    frame: { mid: v(0, P.ridge / 2, P.Z / 2) },
+    roar: { pos: v(46, 40, -78), look: v(0, 42, 4) },
+    roarIn: { pos: v(17, 56, -36), look: v(0, P.ridge + 5, 6) },
+    picture(pos, look) { pos.copy(v(92, 40, -84)); look.copy(v(6, 25, 38)); },
+  };
+}
+
+// `view`: this screen, { fov (degrees, top to bottom), aspect (width / height) }.
+// `outline`: points all over the creature (stegoOutline), all of which stay on
+// the screen on the way round.
+// `views`: where the camera stands for the roar and as the way in comes down, and
+// which way round the creature is: worked out from the track for the stegosaurus
+// (stegoViews), or a level's own (barnViews).
+export function planIntro(track, cfg, from, hold, view, outline, views = stegoViews(track)) {
+  const T = introTimes(cfg, hold);
+  const F = views.frame;
   const pos = [
-    { t: T.roar0, p: around(14, 88 * S, 27 * S), still: true },
-    { t: T.lower0, p: around(6, 68 * S, 21 * S) }, // pushing in while it roars
+    { t: T.roar0, p: views.roar.pos, still: true },
+    { t: T.lower0, p: views.roarIn.pos }, // pushing in while it roars
     // in front of the head and a little to one side, looking at the mouth
     // with the vehicle in front of it
-    { t: T.end, p: track.toWorld(m.start - 13, 5, 8.5) },
+    { t: T.end, p: track.toWorld(track.marks.start - 13, 5, 8.5) },
   ];
   const look = [
-    { t: T.roar0, p: toward(0.05, 8), still: true },
-    { t: T.lower0, p: toward(0.02, 7) },
-    { t: T.end, p: track.toWorld(m.mouth - 3, 0, 3.2) },
+    { t: T.roar0, p: views.roar.look, still: true },
+    { t: T.lower0, p: views.roarIn.look },
+    { t: T.end, p: track.toWorld(track.marks.mouth - 3, 0, 3.2) },
   ];
 
   // ---- once round the creature. The camera's angle round it goes from where

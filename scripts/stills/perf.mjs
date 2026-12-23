@@ -20,7 +20,7 @@ await page.evaluate(() => { window.__game.toWho(); window.__game.advance(0.5); }
 console.log(await info('driver screen'));
 await page.evaluate(() => { window.__game.toPick(); window.__game.advance(1.5); });
 console.log(await info('pick screen'));
-console.log('tiles in the creature:', await page.evaluate(() => { const g = window.__game; return g.stego.sets.reduce((n, s) => n + s.tiles.length, 0); }));
+console.log('tiles:', await page.evaluate(() => Object.values(window.__game.levels).map((l) => `${l.id} ${l.creature.sets.reduce((n, s) => n + s.tiles.length, 0)}`).join(', ')));
 const cpu = (label) => page.evaluate((label) => { const g = window.__game; const t0 = performance.now(); g.advance(2, { render: false }); return `${label}: game logic ${((performance.now() - t0) / 120).toFixed(2)} ms per frame`; }, label);
 for (const v of ['train', 'car', 'yellow', 'blue']) {
   // the intro's wide view, with the whole creature and its plates on screen,
@@ -36,6 +36,28 @@ for (const v of ['train', 'car', 'yellow', 'blue']) {
   await page.evaluate(() => window.__game.advance(0.3));
   console.log(await info('back on the pick screen'));
 }
+// the barn: its intro, its ride, and how long a frame of it takes to paint next to
+// one of the stegosaurus's. (By the computer's processor, not a phone's graphics
+// chip: only the comparison means anything.)
+await page.evaluate(() => { const g = window.__game; g.setOffIn('car', 'barn'); while (g.intro.t < g.intro.plan.T.roar0 + 0.6) g.advance(1 / 60, { render: false }); });
+console.log(await info('barn intro, the rooster crowing (whole barn in view)'));
+const paint = (id) => page.evaluate((id) => {
+  const g = window.__game, gl = g.renderer.getContext(), px = new Uint8Array(4), ms = [], at = [];
+  g.useLevel(id); g.startOver();
+  while (g.state !== 'ready') g.advance(1 / 60, { render: false });
+  for (let s = 20, k = 0; s < g.track.marks.finish; s += 32) {
+    while (g.rider.s < s) { if (k++ % 9 === 0) g.tap(); g.advance(1 / 60, { render: false }); }
+    let best = Infinity;
+    for (let i = 0; i < 4; i++) { const t0 = performance.now(); g.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); best = Math.min(best, performance.now() - t0); }
+    ms.push(best); at.push(s);
+  }
+  const top = Math.max(...ms);
+  return { mean: ms.reduce((a, b) => a + b) / ms.length, top, at: at[ms.indexOf(top)] };
+}, id);
+const heavy = { stego: await paint('stego'), barn: await paint('barn') };
+for (const [id, h] of Object.entries(heavy)) console.log(`painting a frame of the ${id}: ${h.mean.toFixed(1)} ms on average, ${h.top.toFixed(1)} at the heaviest (${h.at} m)`);
+console.log(await info('barn, at the finish'));
+console.log(await cpu('barn'));
 const programs = await page.evaluate(() => window.__game.renderer.info.programs.length);
 console.log(programs === before ? `\nPASS  the shader programs never grew after loading (${before})` : `\nFAIL  shader programs grew from ${before} to ${programs}`);
 await browser.close();

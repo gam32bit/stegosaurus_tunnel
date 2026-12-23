@@ -8,11 +8,13 @@ import { TileSet, place, kit, PALETTE, TILE, seeded, colorPicker } from './tiles
 // and driving over it starts the boost.
 
 // ---- the plan (pure data — the smoke test checks it) --------------------
-export function planCourse(cfg) {
+// at = { checkpoints, pads } for a level with its own (the barn: cfg.barn);
+// without `pads`, each pad comes padLead after its third checkpoint
+export function planCourse(cfg, at = cfg.course) {
   const items = [];
-  cfg.course.checkpoints.forEach((s, i) => {
+  at.checkpoints.forEach((s, i) => {
     items.push({ kind: i % 2 === 0 ? 'gate' : 'wall', s, n: i + 1 });
-    if ((i + 1) % 3 === 0) items.push({ kind: 'pad', s: s + cfg.course.padLead, n: i + 1 });
+    if ((i + 1) % 3 === 0) items.push({ kind: 'pad', s: at.pads?.[(i + 1) / 3 - 1] ?? s + cfg.course.padLead, n: i + 1 });
   });
   return items.sort((a, b) => a.s - b.s);
 }
@@ -78,6 +80,20 @@ export function wallTiles({ T, N, H }) {
   return { tiles, lean, y0: 0.04 };
 }
 
+// a gate's small tiles, lining the inside of the A: up one wall, over the top,
+// down the other. (A creature's shape can bring its own gateTiles() and
+// wallTiles(), if it isn't an A-frame: the barn's does.)
+function gateTiles({ H, lean, halfWidthAt }) {
+  const per = 5, size = 0.66, tiles = [];
+  for (const side of [1, -1])
+    for (let j = 0; j < per; j++) {
+      const y = 0.42 + j * ((H - 1.1) / (per - 1));
+      tiles.push({ x: side * (halfWidthAt(y) - 0.16), y, roll: side * (Math.PI / 2 - lean), size });
+    }
+  tiles.push({ y: H - 0.55, roll: Math.PI / 4, size: size * 0.9 });
+  return tiles;
+}
+
 // ---- how they look --------------------------------------------------------
 const GRAV = 20;
 const GATE_IDLE = new THREE.Color(0x3a3f4f);
@@ -127,7 +143,7 @@ export class Course {
     this.reach = (S3 * shape.T * 2) / 3; // a wall tile's middle to its corners
     this.cfg = cfg;
     this.items = items;
-    const { b, H, halfWidthAt } = shape;
+    const { b } = shape;
     const rand = seeded(5);
     this.debrisRoot = new THREE.Group();
     scene.add(this.debrisRoot);
@@ -143,16 +159,8 @@ export class Course {
       nd.updateMatrixWorld(true);
 
       if (it.kind === 'gate') {
-        // tiles lining the inside of the A: up one wall, over the top, down the other
         const set = new TileSet('sq', kit().glow.sq);
-        const per = 5, size = 0.66;
-        for (const side of [1, -1])
-          for (let j = 0; j < per; j++) {
-            const y = 0.42 + j * ((H - 1.1) / (per - 1));
-            const x = side * (halfWidthAt(y) - 0.16);
-            set.add(nd, place({ x, y, roll: side * (Math.PI / 2 - shape.lean), size }), 0xffffff);
-          }
-        set.add(nd, place({ y: H - 0.55, roll: Math.PI / 4, size: size * 0.9 }), 0xffffff);
+        for (const g of shape.gateTiles?.() ?? gateTiles(shape)) set.add(nd, place(g), 0xffffff);
         set.tiles.forEach((t) => t.base.copy(GATE_IDLE));
         set.build(scene);
         set.mesh.renderOrder = 2;
@@ -161,7 +169,7 @@ export class Course {
       } else if (it.kind === 'wall') {
         // each tile on its own node, so it can fly when the wall bursts
         const set = new TileSet('tri');
-        const { tiles, lean, y0 } = wallTiles(shape);
+        const { tiles, lean, y0 } = shape.wallTiles?.(it, track) ?? wallTiles(shape);
         const color = colorPicker(rand), pieces = [];
         for (const w of tiles) {
           const pn = new THREE.Object3D();

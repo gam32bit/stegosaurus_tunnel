@@ -191,3 +191,45 @@ export function stegoTrack(cfg) {
   };
   return new Track({ length: marks.end, curvature, elevation, marks });
 }
+
+// Rises from 0 to 1 over `len` meters from `from`, at a steady slope but for an
+// eased stretch `e` long at either end.
+export function slope(s, from, len, e) {
+  const x = Math.min(len, Math.max(0, s - from)), g = 1 / (len - e);
+  if (x < e) return (g * x * x) / (2 * e);
+  if (x > len - e) return 1 - (g * (len - x) ** 2) / (2 * e);
+  return g * (x - e / 2);
+}
+
+// The barn course (see config.js, barn): start → a straight ramp up to the
+// window under the roof → round and down inside, a storey at a time, by the road
+// in the config → out of the big doors, flat on the ground → the finish.
+//   marks: mouth = the foot of the ramp; window; door; drops = [[from, to], …],
+//          the ways down
+export function barnTrack(cfg) {
+  const b = cfg.barn, marks = { start: 0, mouth: 14 };
+  marks.window = marks.mouth + b.ramp;
+  const bends = []; // [from, to, curvature]
+  let at = marks.window;
+  for (const [way, size, R] of b.road) {
+    if (way === 'straight') { at += size; continue; }
+    const len = THREE.MathUtils.degToRad(size) * R + b.bendEase; // (the eased ends turn half as much)
+    bends.push([at, (at += len), (way === 'left' ? 1 : -1) / R]);
+  }
+  marks.door = marks.bodyEnd = at;
+  marks.finish = marks.door + b.runway;
+  marks.end = marks.finish + 50;
+  marks.drops = b.drops.map((d) => [marks.window + d, marks.window + d + b.dropLength]);
+  const curvature = (s) => {
+    for (const [from, to, k] of bends) if (s > from && s < to) return k * Math.min(1, (s - from) / b.bendEase, (to - s) / b.bendEase);
+    return 0;
+  };
+  const storey = b.storey * b.tile, top = storey * (b.storeys - 1);
+  const elevation = (s) => {
+    if (s <= marks.window) return top * slope(s, marks.mouth, b.ramp, 14);
+    let y = top;
+    for (const [from, to] of marks.drops) y -= storey * slope(s, from, to - from, 9);
+    return Math.abs(y) < 1e-9 ? 0 : y;
+  };
+  return new Track({ length: marks.end, curvature, elevation, marks });
+}
