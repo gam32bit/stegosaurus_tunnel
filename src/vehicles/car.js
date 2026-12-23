@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { makeLamp } from './lamps.js';
 import { bake } from './bake.js';
+import { hatch } from './parts.js';
 
 // The blue car (references/blue-car/): a see-through deep-blue body sitting
 // LOW over chunky clear wheels — the way it looked before it broke — with a
@@ -18,12 +19,15 @@ import { bake } from './bake.js';
 // silver rear bumper wrap round the back corners; the clear wheels have a
 // five-spoke star in the hub.
 //
-// Every vehicle offers the same handles: group, profile, halfLen, cam, lamps,
-// kick() (a hop on each tap), react() (its pick-screen show-off) and
-// update(dt, speed, steer, boostK).
+// Every vehicle offers the same handles: name, kind ('car' or 'train': which
+// engine sounds), song (which tune plays in a race, if any), group, seat (where
+// the middle of the driver's head goes), profile, halfLen, cam, lamps, kick()
+// (a hop on each tap), react() (its pick-screen show-off), thump() (the driver
+// landing in it), reset() and update(dt, speed, steer, boostK).
 
 // Its outline for the tunnel-fit check: [height, half-width] pairs.
-export const CAR_PROFILE = [[0.24, 0.55], [0.58, 0.55], [0.9, 0.42]];
+// (the last one is the driver's head, out of the sunroof)
+export const CAR_PROFILE = [[0.24, 0.55], [0.58, 0.55], [0.92, 0.42], [1.34, 0.2]];
 export const CAR_HALF_LEN = 0.9;
 
 const BLUE = 0x1d4fd6, MINT = 0x58d6a2, SILVER = 0xc9ccd2, PINK = 0xff7fb2;
@@ -100,6 +104,8 @@ export function makeCar(cfg) {
     box(0.02, 0.24, 0.06, blue, side * 0.418, 0.73, -0.1, 0.01);
   }
 
+  hatch(body, silver, 0, 0.92, -0.06, 0.17); // the sunroof his driver pokes out of
+
   // mint U on the hood (opening toward the windshield) and a side swoosh
   for (const x of [-0.24, 0.24]) box(0.08, 0.02, 0.4, mint, x, 0.605, 0.6, 0.01);
   box(0.56, 0.02, 0.08, mint, 0, 0.605, 0.8, 0.01);
@@ -169,11 +175,17 @@ export function makeCar(cfg) {
   group.traverse((o) => { if (o.isMesh) o.renderOrder = 4; });
   bake(body); // weld the solid trim (stripes, bumpers, lights, glass) into a few draws
 
+  const seat = new THREE.Object3D();
+  seat.position.set(0, 1.08, -0.06);
+  body.add(seat);
+
   let bounce = 0, bounceV = 0, phase = 0, lean = 0, showOff = 0;
 
   return {
     name: 'car',
-    group,
+    kind: 'car',
+    song: null,
+    group, seat,
     profile: CAR_PROFILE,
     halfLen: CAR_HALF_LEN,
     cam: { height: cfg.cam.height, lookUp: cfg.cam.lookUp },
@@ -182,6 +194,7 @@ export function makeCar(cfg) {
     kick() { bounceV += 1.6; },
     // picked: a big hop and the siren going wild for a moment
     react() { bounceV += 3.2; showOff = 1.6; },
+    thump() { bounceV -= 1.6; },
     reset() {},
     update(dt, speed, steer, boostK = 0) {
       showOff = Math.max(0, showOff - dt);

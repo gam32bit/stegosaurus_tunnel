@@ -15,6 +15,10 @@
 // reads that list on its first tap. To drop a clip, delete its mp3 and run
 // this again. recordings/ itself never leaves this machine (.gitignore).
 //
+// The drivers' own lines (DRIVERS, below) are cut from the phone videos in
+// references/ in the same way: one when he picks them (<name>-start.mp3), one
+// when they've jumped out at the finish (<name>-end.mp3). Only the sound is kept.
+//
 //   node scripts/sounds.mjs [recordings-dir] [sounds-dir]   (defaults: recordings public/sounds)
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -22,6 +26,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 const GROUPS = ['cheer', 'boost', 'roar', 'finish'];
+const DRIVERS = {
+  'guy-start': 'guy_start.mp4', 'guy-end': 'guuy_end.mp4',
+  'baby-start': 'baby_start.mp4', 'baby-end': 'baby_finish.mp4',
+  'boy-start': 'baby_dylan_start.mp4', 'boy-end': 'baby_dylan_finish.mp4',
+};
 const TARGET_MEAN = -20;  // dB, vroom's level
 const LIMIT = 0.9;        // the loudest peak allowed after leveling (of full scale)
 const PAUSE = 0.6;        // a quiet gap this long (s) between takes splits them
@@ -83,6 +92,24 @@ function takes(wav, len, max) {
   return out;
 }
 
+// one take cut out of a whole recording, trimmed tight to where the sound starts and stops
+function cutOut(wav, len, a, b, i) {
+  const raw = path.join(tmp, `raw${i}.wav`), cut = path.join(tmp, `take${i}.wav`);
+  stderrOf(['-y', '-i', wav, '-ss', Math.max(0, a - 0.3).toFixed(3), '-to', Math.min(len, b + 0.3).toFixed(3), raw]);
+  const edge = `${(volume(raw).max - 30).toFixed(1)}dB`; // quieter than this at either end is trimmed
+  const trim = `silenceremove=start_periods=1:start_threshold=${edge}:start_silence=${PAD}`;
+  stderrOf(['-y', '-i', raw, '-af', `${trim},areverse,${trim},areverse`, cut]);
+  return { cut, v: volume(cut), dur: duration(cut) };
+}
+
+// a cut take, leveled and saved as <file>.mp3; returns how loud it came out
+function save({ cut, v, dur }, file) {
+  stderrOf(['-y', '-i', cut, '-af',
+    `volume=${(TARGET_MEAN - v.mean).toFixed(2)}dB,alimiter=limit=${LIMIT}:level=false,afade=t=in:d=0.01,afade=t=out:st=${Math.max(0, dur - 0.06).toFixed(3)}:d=0.06`,
+    '-map_metadata', '-1', '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-q:a', '5', path.join(outDir, file + '.mp3')]);
+  return volume(path.join(outDir, file + '.mp3'));
+}
+
 const memos = walk(inDir);
 console.log(`recordings: ${inDir}\nsounds:     ${outDir}\n`);
 if (!memos.length) console.log(`No memos found. Make the folders ${GROUPS.map((g) => g + '/').join(', ')} inside ${path.relative(process.cwd(), inDir) || inDir} and drop memos in.`);
@@ -99,31 +126,27 @@ for (const rel of memos) {
   const parts = takes(wav, len, max);
   if (!parts.length) { console.log(`skip  ${rel}  (silent)`); continue; }
   const name = slug(path.basename(rel)).replace(new RegExp(`^${group}-?`), '');
-  // cut each take out, trimmed tight to where the sound starts and stops
-  const cuts = parts.map(([a, b], i) => {
-    const raw = path.join(tmp, `raw${i}.wav`), cut = path.join(tmp, `take${i}.wav`);
-    stderrOf(['-y', '-i', wav, '-ss', Math.max(0, a - 0.3).toFixed(3), '-to', Math.min(len, b + 0.3).toFixed(3), raw]);
-    const edge = `${(volume(raw).max - 30).toFixed(1)}dB`; // quieter than this at either end is trimmed
-    const trim = `silenceremove=start_periods=1:start_threshold=${edge}:start_silence=${PAD}`;
-    stderrOf(['-y', '-i', raw, '-af', `${trim},areverse,${trim},areverse`, cut]);
-    return { cut, v: volume(cut), dur: duration(cut) };
-  });
+  const cuts = parts.map(([a, b], i) => cutOut(wav, len, a, b, i));
   const loudest = Math.max(...cuts.map((c) => c.v.mean));
   const keep = cuts.filter((c) => c.v.mean >= loudest - BACKGROUND && c.dur >= SHORTEST);
   if (keep.length < cuts.length) console.log(`      (${rel}: ${cuts.length - keep.length} quiet stretch${cuts.length - keep.length > 1 ? 'es' : ''} of background noise left out)`);
   keep.forEach(({ cut, v, dur }, i) => {
-    const gain = TARGET_MEAN - v.mean;
     const file = `${group}-${name || 'clip'}${keep.length > 1 ? '-' + (i + 1) : ''}`;
     const parts = keep; // (for the "take i of n" note below)
-    stderrOf(['-y', '-i', cut, '-af',
-      `volume=${gain.toFixed(2)}dB,alimiter=limit=${LIMIT}:level=false,afade=t=in:d=0.01,afade=t=out:st=${Math.max(0, dur - 0.06).toFixed(3)}:d=0.06`,
-      '-ac', '1', '-ar', '44100', '-c:a', 'libmp3lame', '-q:a', '5', path.join(outDir, file + '.mp3')]);
-    const after = volume(path.join(outDir, file + '.mp3'));
+    const after = save({ cut, v, dur }, file);
     made.push(file);
     console.log(`made  ${file}.mp3  ${dur.toFixed(1)} s  (from ${rel}${parts.length > 1 ? `, take ${i + 1} of ${parts.length}` : ''}; ` +
       `level ${v.mean.toFixed(1)} → ${after.mean.toFixed(1)} dB average, peak ${after.max.toFixed(1)} dB)` +
       (dur > 4 && group !== 'roar' ? '  — long: no other voice plays until it ends' : ''));
   });
+}
+// the drivers' lines, each one video, one clip
+for (const [file, video] of Object.entries(DRIVERS)) {
+  const src = path.join(root, 'references', video), wav = path.join(tmp, 'whole.wav');
+  if (!fs.existsSync(src)) { console.log(`skip  ${file}  (no references/${video}: whatever was made from it before stays)`); continue; }
+  stderrOf(['-y', '-i', src, '-vn', '-ac', '1', '-ar', '44100', wav]);
+  const len = duration(wav), take = cutOut(wav, len, 0, len, 0), after = save(take, file);
+  console.log(`made  ${file}.mp3  ${take.dur.toFixed(1)} s  (from references/${video}; level ${take.v.mean.toFixed(1)} → ${after.mean.toFixed(1)} dB average, peak ${after.max.toFixed(1)} dB)`);
 }
 fs.rmSync(tmp, { recursive: true, force: true });
 

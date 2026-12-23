@@ -17,7 +17,7 @@ const errs = [];
 await Promise.all([['train', 412, 860, 'upright'], ['car', 860, 412, 'sideways']].map(async ([who, width, height, way]) => {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
-  await page.goto('http://localhost:5199/?freeze');
+  await page.goto('http://localhost:5199/?freeze&screen=pick');
   await page.waitForFunction(() => window.__game);
   // what the light shows: "red 3", "dark", or "away"
   await page.evaluate(() => { window.lit = () => {
@@ -25,7 +25,7 @@ await Promise.all([['train', 412, 860, 'upright'], ['car', 860, 412, 'sideways']
     return !l.classList.contains('show') ? 'away' : on ? `${on.classList[1]} ${on.textContent}` : 'dark';
   }; });
   const lit = () => page.evaluate(() => window.lit());
-  await page.evaluate((who) => { window.__game.advance(0.2); window.__game.choose(who); window.__game.advance(1.4); }, who);
+  await page.evaluate((who) => { window.__game.setOffIn(who); window.__game.advance(0.5); }, who);
   check(`${who}: no light on the pick screen or in the intro`, (await lit()) === 'away');
   // through the intro and the countdown, tapping all the time, noting every change
   const log = await page.evaluate(() => {
@@ -51,8 +51,8 @@ await Promise.all([['train', 412, 860, 'upright'], ['car', 860, 412, 'sideways']
   check(`${who}: the light swings away`, (await lit()) === 'away');
   // start over, mid-ride, with the real button: back to the light. Stills of each beat.
   await page.click('#restart');
-  const st = await page.evaluate(() => [window.__game.state, window.__game.rider.s, getComputedStyle(document.getElementById('restart')).display]);
-  check(`${who}: starting over goes back to the light (and hides the button that did it)`, st.join() === 'count,0,none', st.join());
+  const st = await page.evaluate(() => [window.__game.state, window.__game.rider.s, getComputedStyle(document.getElementById('restart')).visibility]);
+  check(`${who}: starting over goes back to the light (and hides the button that did it)`, st.join() === 'count,0,hidden', st.join());
   const c = await page.evaluate(() => window.__game.CFG.countdown);
   await page.evaluate((s) => window.__game.advance(s), c.leadAgain + 0.1);
   for (const n of ['3', '2', '1', 'go']) {

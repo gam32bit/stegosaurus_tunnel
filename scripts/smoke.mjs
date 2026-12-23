@@ -10,6 +10,8 @@ import { SHAPES } from '../src/tiles.js';
 import { Rider, laneLimit } from '../src/rider.js';
 import { CAR_PROFILE, CAR_HALF_LEN } from '../src/vehicles/car.js';
 import { TRAIN_PROFILE, TRAIN_HALF_LEN } from '../src/vehicles/train.js';
+import { YELLOW_PROFILE, YELLOW_HALF_LEN } from '../src/vehicles/yellow.js';
+import { BLUE_PROFILE, BLUE_HALF_LEN } from '../src/vehicles/blue.js';
 import { planCourse, CourseBrain, wallTiles } from '../src/checkpoints.js';
 import { bendLean } from '../src/camera.js';
 import { planIntro, creatureFrame, IntroClock, headAt, introTimes, restPose, RIDE_POSE } from '../src/intro.js';
@@ -34,6 +36,8 @@ const m = track.marks;
 const VEHICLES = [
   { name: 'car', profile: CAR_PROFILE, halfLen: CAR_HALF_LEN, camH: CFG.cam.height, camLook: CFG.cam.lookUp },
   { name: 'train', profile: TRAIN_PROFILE, halfLen: TRAIN_HALF_LEN, camH: CFG.train.camHeight, camLook: CFG.train.camLookUp },
+  { name: 'yellow', profile: YELLOW_PROFILE, halfLen: YELLOW_HALF_LEN, camH: CFG.yellow.camHeight, camLook: CFG.yellow.camLookUp },
+  { name: 'blue', profile: BLUE_PROFILE, halfLen: BLUE_HALF_LEN, camH: CFG.blue.camHeight, camLook: CFG.blue.camLookUp },
 ];
 for (const v of VEHICLES) v.maxLane = laneLimit(shape.halfWidthAt, v.profile, CFG.maxLaneOffset);
 const maxLane = VEHICLES[0].maxLane; // the boost checks below use the car
@@ -411,12 +415,12 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
 {
   const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
   const samePose = (p, q, eps = 1e-9) => near(p.lift, q.lift, eps) && near(p.mouth, q.mouth, eps) && near(p.shake, q.shake, eps);
-  // the pick screen's camera (pick.js pose(): 4.8–14 m back, depending on the screen's shape)
+  // the pick screen's camera (pick.js pose(): 7.4–14 m back, depending on the screen's shape)
   // on a phone lying on its side, and on one held upright
-  const froms = [[4.8, 'on its side', { fov: CFG.cam.fovLandscape, aspect: 860 / 412 }], [14, 'upright', { fov: CFG.cam.fovPortrait, aspect: 412 / 860 }]]
-    .map(([d, screen, view]) => ({ pos: track.toWorld(0.5 - d, 0, 1.45), look: track.toWorld(1.2, 0, 2.1), screen, view }));
+  const froms = [[7.4, 'on its side', { fov: CFG.cam.fovLandscape, aspect: 860 / 412 }], [14, 'upright', { fov: CFG.cam.fovPortrait, aspect: 412 / 860 }]]
+    .map(([d, screen, view]) => ({ pos: track.toWorld(0.5 - d, 0, 1.45), look: track.toWorld(1.2, 0, 4.3), screen, view }));
   const outline = stegoOutline(track, CFG);
-  for (const [hold, label] of [[CFG.pick.leave, 'after picking'], [CFG.intro.holdAgain, 'on ride again']]) {
+  for (const [hold, label] of [[CFG.level.hold, 'after picking'], [CFG.intro.holdAgain, 'on ride again']]) {
     const T = introTimes(CFG, hold);
     check(`intro ${label}: starts in the waiting pose (head up ${CFG.intro.headUp}°, mouth shut)`, samePose(headAt(0, T), restPose(CFG)) && samePose(headAt(T.roar0 - 1e-6, T), restPose(CFG)));
     check(`intro ${label}: ends exactly in the ride pose`, samePose(headAt(T.end, T), RIDE_POSE) && samePose(headAt(T.end + 5, T), RIDE_POSE)

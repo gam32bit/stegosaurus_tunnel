@@ -185,6 +185,21 @@ export const CFG = {
     puffRate: 3,            // steam puffs per second while rolling slowly
     puffRateFast: 9,        // …and at full speed
     puffLife: 0.75,         // seconds a puff lives (short: the camera is right behind the stack)
+  },                        // (the puffs are the same for all three trains)
+
+  // ---- the yellow train: the tallest, so its camera rides highest
+  yellow: {
+    camHeight: 2.2, camLookUp: 1.0,                   // as for the red train
+    lampIntensity: 46, lampRange: 10, lampAhead: 3.0, // the glow on the tiles ahead
+  },
+
+  // ---- the blue train, with the roof that goes up and down
+  blue: {
+    camHeight: 2.25, camLookUp: 1.0,                  // as for the red train
+    lampIntensity: 42, lampRange: 10, lampAhead: 3.0, // the glow on the tiles ahead
+    travel: 0.24,           // how far down the roof can be pushed (m)
+    push: 4.2,              // how hard each tap pushes it down
+    pump: 4.4,              // how hard it pumps by itself as the train rolls along (0 = only on taps)
   },
 
   // ---- sounds
@@ -194,12 +209,55 @@ export const CFG = {
     crashVolume: 0.9,       // how loud the crash is when a wall bursts
   },
 
-  // ---- the pick-a-vehicle screen
+  // ---- the drivers
+  characters: {
+    // what the screen calls each of them when he picks them
+    names: { guy: 'GUY', baby: 'BABY', boy: 'BABY DYLAN' },
+    walkSpeed: 1.7,         // how fast they walk (m/s; they're about 0.7 tall)
+    stride: 0.2,            // meters per step
+    waddle: 0.2,            // how far they rock from side to side as they walk (radians)
+    waddleUp: 0.05,         // …and how high each step bounces (m)
+    cheerUp: 0.2,           // how high they jump up and down when they're happy (m)
+    cheerBeat: 0.42,        // seconds per jump
+  },
+
+  // ---- the screens before a race: title → driver → vehicle → level
+  screens: {
+    fly: 1.7,               // seconds for the camera to come down from the title to the drivers
+    glide: 1.1,             // …and to move on from one screen to the next
+    settle: 0.6,            // taps on a screen that has only just appeared are ignored for this long,
+                            // so a flurry of taps can't race through them all
+  },
+  who: {
+    react: 1.5,             // the picked driver jumps for joy at least this long (longer if his line is)
+  },
   pick: {
-    spin: 0.5,              // how fast the two vehicles turn on their spots (radians/s)
+    // what the screen calls each vehicle when he picks it
+    names: { car: 'BLUE CAR', train: 'RED TRAIN', yellow: 'YELLOW TRAIN', blue: 'BLUE TRAIN' },
+    spin: 0.5,              // how fast the vehicles turn on their spots (radians/s)
     react: 1.3,             // seconds of flashing/tooting before the ride sets up
-    leave: 1.4,             // seconds for the trap door to swallow the other one while the
-                            // chosen one rides its ring to the start line (the camera holds still)
+    leave: 1.4,             // seconds for the trap doors to swallow the others while the
+                            // chosen one rides its ring to the start line
+  },
+  // the levels, in order. One without `ready` shows as a "?" that shakes its
+  // head when he taps it: the place where the next creature will go
+  levels: [
+    { id: 'stego', name: 'STEGOSAURUS', ready: true },
+    { id: 'next', name: 'COMING SOON', ready: false },
+  ],
+  level: {
+    hold: 1.0,              // seconds the picked level's name shows before the camera flies off
+  },
+
+  // ---- getting in: the driver walks up and hops in, then the light counts down.
+  // (A tap meanwhile only makes them hurry.)
+  board: {
+    from: -1.7,             // where they wait, meters along from the start line (− = behind it)…
+    side: 1.1,              // …and how far to the left of the vehicle's middle
+    up: 1.25,               // how high they jump to get in (m)
+    dur: 0.65,              // seconds in the air
+    settle: 0.6,            // seconds sitting there, while the light swings down, before it counts
+    hurry: 2.2,             // a tap makes them go this many times faster
   },
 
   // ---- the intro: the creature comes alive before every ride
@@ -210,12 +268,11 @@ export const CFG = {
   //   the screen → it ROARS (head shakes, a rainbow wave runs from its head to
   //   the tip of its tail) → it opens wide and lowers its head until the jaw
   //   lies on the floor → the camera swoops down behind him, and the
-  //   street light counts 3, 2, 1. ≈ 19 s from picking to the green light, 17 s
-  //   on ride again.
+  //   driver hops in and the street light counts 3, 2, 1.
   // A tap skips straight to the swoop (but not in the first `skipAfter` s of
-  // the flight, so the taps that picked his vehicle don't skip it by accident).
+  // the flight, so the taps that picked the level don't skip it by accident).
   intro: {
-    holdAgain: 0.5,         // pause before flying off on "ride again" (picking uses pick.leave)
+    holdAgain: 0.5,         // pause before flying off on "ride again" (picking a level uses level.hold)
     circle: 8,              // the camera's full trip round the creature (longer = slower)
     circleUp: 30,           // how high it looks down from on the way round (degrees; 0 = level, 90 = from
                             // straight above)
@@ -256,8 +313,18 @@ export const CFG = {
     confetti: 90,           // tiles that burst out of the tail spikes and over the car
     waveSpeed: 70,          // the rainbow running from the tail tip back up the body (m/s;
                             // slower than the roar's, so it's still on the tail behind the car)
-    buttonsAfter: 1.6,      // seconds after the car stops before ride again / pick again appear
-    voiceAfter: 1.2,        // the "you did it!" clip waits this long after the happy roar starts
+    outAfter: 0.25,         // seconds after the vehicle stops before the driver jumps out…
+    outUp: 1.3,             // …how high (m)…
+    outAhead: 0.9,          // …and where to: meters ahead of the vehicle's middle…
+    outSide: 1.15,          // …and to its left
+    camDist: 6.2,           // the camera comes this close to see the party (m)…
+    camHeight: 2.1,         // …at this height…
+    camLookUp: -0.6,        // …aiming this high at the creature's tail behind (lower = the party
+                            // stands higher on the screen, clear of the buttons)…
+    camAcross: -1.4,        // …and this far to the side, so both of them are in the middle
+    lamps: 0.3,             // the headlamps dim to this much, or they'd dazzle the camera in front
+    voiceAfter: 1.2,        // the driver's line waits this long after the happy roar starts
+    buttonsAfter: 3.2,      // seconds after the vehicle stops before the four buttons appear
   },
 };
 

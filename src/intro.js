@@ -7,7 +7,7 @@ import * as THREE from 'three';
 //
 // Times, in seconds from the moment the ride was chosen (all in config.js, intro):
 //   0 ─ hold ─ fly0 ─ fly ─ roar0 ─ roar ─ lower0 ─ lower ─ end → the swoop
-//   hold:  the trap door swallows the other vehicle; the camera holds still
+//   hold:  the picked level's name is up; the camera holds still
 //   fly:   the camera rises and goes once all the way round the creature, far
 //          enough off to fit the whole of it on this screen, while it wags its tail
 //   roar:  mouth wide, head rearing and shaking, a rainbow wave sets off down
@@ -239,7 +239,7 @@ export function planIntro(track, cfg, from, hold, view, outline) {
 }
 
 // The intro's clock: what the game steps each frame. Taps are ignored until
-// `skipFrom` (so the taps that picked his vehicle can't skip it); after that,
+// `skipFrom` (so the taps that picked the level can't skip it); after that,
 // one tap jumps to the end. Returns the cues that fired this step.
 export class IntroClock {
   constructor(plan) {

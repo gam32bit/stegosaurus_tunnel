@@ -76,34 +76,33 @@ console.log('ride 1 at first wall:', JSON.stringify(await drive(`g.rider.s >= ${
 await page.screenshot({ path: `${out}/04-wall-ahead.png` });
 console.log('ride 1:', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8", 0.5)));
 console.log('  events', JSON.stringify(await counts()));
-await page.evaluate(() => window.__game.advance(2.5)); // the buttons pop in on the game's own clock
+await page.evaluate(() => window.__game.advance(3.5)); // the buttons pop in on the game's own clock
 await page.waitForTimeout(800); // real time: the pip drain is a page animation
 await page.screenshot({ path: `${out}/09-finish.png` });
-console.log('  #again shown:', await page.evaluate(() => document.getElementById('again').classList.contains('show')),
-  '#pickagain shown:', await page.evaluate(() => document.getElementById('pickagain').classList.contains('show')));
+console.log('  buttons shown:', await page.evaluate(() => document.getElementById('menu').classList.contains('show')));
 console.log('  pip colors after finish:', JSON.stringify(await pipState()));
 
 await page.click('#again');
 await page.waitForTimeout(700);
 // ride again plays the intro; drive() below taps through it (a tap skips it)
 console.log('after #again: state', await page.evaluate(() => window.__game.state), 'pips', JSON.stringify(await pipState()),
-  'again hidden', await page.evaluate(() => !document.getElementById('again').classList.contains('show')));
+  'buttons hidden', await page.evaluate(() => !document.getElementById('menu').classList.contains('show')));
 console.log('ride 2 at first wall:', JSON.stringify(await drive(`g.rider.s >= ${P.wall[0] - 10}`)));
 await page.screenshot({ path: `${out}/12-ride2-wall.png` });
 console.log('ride 2:', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8")));
 console.log('  events', JSON.stringify(await counts()));
 
 // pick again → the train
-await page.evaluate(() => window.__game.advance(2)); // the end buttons pop in on the game's clock
+await page.evaluate(() => window.__game.advance(4)); // the end buttons pop in on the game's clock
 await page.click('#pickagain');
 await page.waitForTimeout(300);
-await page.evaluate(() => window.__game.advance(0.6)); // ?freeze: nothing redraws until the game is stepped
+await page.evaluate(() => window.__game.advance(1.2)); // ?freeze: nothing redraws until the game is stepped
 console.log('after #pickagain: state', await page.evaluate(() => window.__game.state),
   'walls standing', await page.evaluate(() => [...window.__game.course.walls.values()].filter((w) => !w.burst).length),
-  'buttons hidden', await page.evaluate(() => !document.getElementById('again').classList.contains('show') && !document.getElementById('pickagain').classList.contains('show')));
+  'buttons hidden', await page.evaluate(() => !document.getElementById('menu').classList.contains('show')));
 await page.screenshot({ path: `${out}/13-pick-again.png` });
 console.log('  pick screen reset:', await pickState());
-await page.click('#picktrain');
+await page.evaluate(() => window.__game.choose('train'));
 await page.evaluate(() => window.__game.advance(0.4));
 console.log('  banner:', await banner());
 await page.evaluate(() => window.__game.advance(1.6)); // into the trap door
@@ -113,11 +112,12 @@ await page.evaluate(() => window.__game.advance(1.0));
 console.log('after picking the train:', await page.evaluate(() => `state ${window.__game.state}, ${window.__game.vehicle}, lane room ±${window.__game.maxLane.toFixed(2)}, car visible ${window.__game.vehicles.car.group.visible}`));
 console.log('  at the start line:', await pickState(), '| banner', await banner());
 await page.screenshot({ path: `${out}/15-ring-at-start.png` });
+await page.evaluate(() => { window.__game.advance(1); window.__game.chooseLevel('stego'); });
 console.log('ride 3 (train) a few taps in:', JSON.stringify(await drive('g.rider.s >= 12')), '| rings', await pickState());
 console.log('ride 3 (train):', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8")));
 console.log('  events', JSON.stringify(await counts()));
 
-await page.evaluate(() => window.__game.advance(2)); // the end buttons pop in on the game's clock
+await page.evaluate(() => window.__game.advance(4)); // the end buttons pop in on the game's clock
 await page.click('#again');
 console.log('ride 4 (train) mid:', JSON.stringify(await drive(`g.rider.s >= ${P.mid}`)));
 await page.click('#restart');
@@ -126,15 +126,16 @@ console.log('after #restart mid-ride: state', await page.evaluate(() => window._
   'boostK', await page.evaluate(() => window.__game.rider.boostK), 'pips', JSON.stringify(await pipState()));
 console.log('ride 5 (train):', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8")), 'vehicle', await page.evaluate(() => window.__game.vehicle));
 console.log('  events', JSON.stringify(await counts()));
-await page.evaluate(() => window.__game.advance(2.5));
+await page.evaluate(() => window.__game.advance(4));
 // pick again, and this time the car: the train must drop, and everything reset
 await page.click('#pickagain');
 await page.waitForTimeout(300);
-await page.evaluate(() => window.__game.advance(0.6));
+await page.evaluate(() => window.__game.advance(1.2));
 console.log('after 2nd #pickagain:', await pickState(), '| banner', await banner());
-await page.click('#pickcar');
-await page.evaluate(() => window.__game.advance(3.0));
+await page.evaluate(() => window.__game.choose('car'));
+await page.evaluate(() => window.__game.advance(4.0));
 console.log('after picking the car:', await page.evaluate(() => `state ${window.__game.state}, ${window.__game.vehicle}`), await pickState());
+await page.evaluate(() => window.__game.chooseLevel('stego'));
 console.log('ride 6 (car):', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8")), 'vehicle', await page.evaluate(() => window.__game.vehicle));
 console.log('  events', JSON.stringify(await counts()));
 console.log('errors:', errs.length ? errs : 'none');

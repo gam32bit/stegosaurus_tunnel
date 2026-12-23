@@ -17,21 +17,29 @@ export const CLIP_GROUPS = {
 };
 export const CLIP_GAIN = 0.9;
 
-// Two more recordings, always there (not family voices, so not in the groups):
-//   crash       vroom's garbage-can crash, for bursting through a wall
-//   train-song  the red toy train's own song, cut into an endless loop by
-//               scripts/song.py. The file holds a little extra at both ends;
-//               it repeats between these two points (seconds), exactly one
-//               round of the toy's song apart.
+// More recordings, always there (each has a stand-in, or is simply left out,
+// if its file is missing):
+//   crash         vroom's garbage-can crash, for bursting through a wall
+//   train-song    the red toy train's own song, and
+//   yellow-song   the yellow one's: two toots, then its tune. Both are cut into
+//                 endless loops by scripts/song.py. Each starts playing at 0
+//                 (or `from`) and then goes round between loopStart and loopEnd
+//                 (seconds), exactly one round of the tune apart.
+//   <driver>-start, <driver>-end   what each driver says when he's picked, and
+//                 at the finish (made by `npm run sounds` from references/)
 const CRASH = 'crash';
-export const SONG = { name: 'train-song', loopStart: 0.2, loopEnd: 0.2 + 19.017143 };
+export const SONGS = {
+  train: { name: 'train-song', from: 0.2, loopStart: 0.2, loopEnd: 0.2 + 19.017143 },
+  yellow: { name: 'yellow-song', from: 0, loopStart: 0.79, loopEnd: 0.79 + 16 * 0.37125, toots: 0.72 },
+};
+const DRIVERS = ['guy', 'baby', 'boy'];
 
 export class Sfx {
   constructor(opts = {}) {
     this.tapLength = opts.tapLength ?? 1.0; // seconds a tap's rev / chuff lasts (config.js: sound)
     this.songVolume = opts.songVolume ?? 0.4;
     this.crashVolume = opts.crashVolume ?? 0.9;
-    this.songWanted = false; // the train is racing, so its song should be playing
+    this.songWanted = null; // the train that's racing, if its song should be playing
     this.song = null;        // { src, g } while it plays
     this.ctx = null;
     this.clips = new Map();
@@ -39,6 +47,7 @@ export class Sfx {
     this.loading = false;
     this.busyUntil = 0; // a voice clip is playing until then — never stack voices
     this.roarNow = null; // the roar that's sounding right now (a skip cuts it off)
+    this.sayWanted = null; // a driver's line asked for before its recording had loaded
     this.live = new Set(); // recorded clips playing or queued to play (a fresh ride silences them)
     this.eng = null;    // the car's engine voice, made once
     this.engAt = 0;
@@ -74,7 +83,13 @@ export class Sfx {
         .then((buf) => this.clips.set(name, buf))
         .catch(() => {}); // a missing clip just means the stand-in plays
     fetchClip(CRASH);
-    fetchClip(SONG.name).then(() => { if (this.songWanted) this.songOn(); }); // asked for before it arrived
+    for (const [toy, song] of Object.entries(SONGS)) // (it may have been asked for before it arrived)
+      fetchClip(song.name).then(() => { if (this.songWanted === toy) this.songOn(toy); });
+    for (const who of DRIVERS) for (const moment of ['start', 'end'])
+      fetchClip(`${who}-${moment}`).then(() => {
+        const w = this.sayWanted;
+        if (w && w.who === who && w.moment === moment && this.ctx.currentTime - w.at < 1.5) this.say(who, moment);
+      });
     // the list `npm run sounds` wrote (none yet = stand-ins only)
     fetch('sounds/clips.json')
       .then((r) => (r.ok ? r.json() : {}))
@@ -98,7 +113,13 @@ export class Sfx {
     let pick = ready[(Math.random() * ready.length) | 0];
     if (ready.length > 1 && pick === this.last[group]) pick = ready[(ready.indexOf(pick) + 1) % ready.length];
     this.last[group] = pick;
-    const buf = this.clips.get(pick);
+    this._speak(this.clips.get(pick), group);
+    return true;
+  }
+
+  // one recorded voice: now, or as soon as whoever is talking has finished
+  _speak(buf, group) {
+    const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const g = this.ctx.createGain();
@@ -112,7 +133,19 @@ export class Sfx {
     this.live.add(this.lastClip);
     const clip = this.lastClip;
     src.onended = () => this.live.delete(clip);
-    return true;
+  }
+
+  // a driver's own line: 'start' when he's picked (it cuts off whoever was
+  // picked a moment before), 'end' at the finish (it waits for the roar).
+  // Returns how long it lasts (s), or 0 if there's no recording.
+  say(who, moment) {
+    if (!this._ensure()) return 0;
+    const buf = this.clips.get(`${who}-${moment}`);
+    this.sayWanted = null;
+    if (moment === 'start') this.quiet();
+    if (!buf) { this.sayWanted = { who, moment, at: this.ctx.currentTime }; return 0; }
+    this._speak(buf, 'driver');
+    return buf.duration;
   }
 
   // a fresh ride: anything still talking from the last one (the happy roar,
@@ -155,32 +188,35 @@ export class Sfx {
     }
   }
 
-  // ---- the train's song ----
-  // It starts with his first tap after the green light and goes round and round
-  // until he crosses the finish line. Safe to call on every tap: it never
+  // ---- the trains' songs ----
+  // A song starts with his first tap after the green light and goes round and
+  // round until he crosses the finish line. Safe to call on every tap: it never
   // starts twice. The next race plays it from the top again.
-  songOn() {
-    this.songWanted = true;
+  // (toy: 'train' = the red one, or 'yellow'; the blue train has no song)
+  songOn(toy) {
+    const song = SONGS[toy];
+    if (!song) return;
+    this.songWanted = toy;
     if (this.song || !this._ensure()) return;
-    const buf = this.clips.get(SONG.name);
+    const buf = this.clips.get(song.name);
     if (!buf) return; // still loading: _load() calls back here when it's in
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
-    src.loopStart = SONG.loopStart;
-    src.loopEnd = SONG.loopEnd;
+    src.loopStart = song.loopStart;
+    src.loopEnd = song.loopEnd;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0, t);
     g.gain.linearRampToValueAtTime(this.songVolume, t + 0.15);
     src.connect(g);
     g.connect(this.ctx.destination);
-    src.start(t, SONG.loopStart);
+    src.start(t, song.from);
     this.song = { src, g };
   }
 
   songOff() {
-    this.songWanted = false;
+    this.songWanted = null;
     if (!this.song) return;
     const { src, g } = this.song, t = this.ctx.currentTime;
     this.song = null;
@@ -189,7 +225,30 @@ export class Sfx {
     src.stop(t + 0.6);
   }
 
-  get hasSong() { return this.clips.has(SONG.name); }
+  hasSong(toy) { return !!SONGS[toy] && this.clips.has(SONGS[toy].name); }
+
+  // ---- what each vehicle does to show off, and its horn ----
+  // (v: the vehicle; after(seconds, fn): the caller's own timer)
+  showOff(v, after) {
+    if (v.kind === 'car') { this.rev(0, true); this.rev(0, true, 0.38); return; } // "vroom VROOM"
+    this.chugga();                                                                // "chugga-chugga,
+    after(0.82, () => this.horn(v));                                              //  toot toot"
+  }
+
+  horn(v) {
+    if (v.kind === 'car') { this.siren(1); return; }
+    const song = SONGS[v.song], buf = song?.toots && this._ensure() && this.clips.get(song.name);
+    if (!buf) { this.toot(2); return; }
+    // the yellow toy's own two toots, from the front of its recording
+    const t = this.ctx.currentTime, src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = buf;
+    g.gain.setValueAtTime(0.75, t);
+    g.gain.setValueAtTime(0.75, t + song.toots - 0.05);
+    g.gain.linearRampToValueAtTime(0, t + song.toots);
+    src.connect(g);
+    g.connect(this.ctx.destination);
+    src.start(t, 0, song.toots);
+  }
 
   // ---- the countdown ----
   // the street light: the same friendly beep for 3, 2 and 1, then a higher,
@@ -597,6 +656,42 @@ export class Sfx {
     const t = this.ctx.currentTime;
     this._tone('sine', 90, 38, t, 0.45, 0.35);
     this._noise(t, 0.25, 0.18, 'lowpass', 260);
+  }
+
+  // a driver jumping: a springy "boing" up; landing in his seat: a soft "bomp"
+  boing() {
+    if (!this._ensure()) return;
+    const t = this.ctx.currentTime;
+    this._tone('triangle', 260, 680, t, 0.3, 0.14);
+    this._tone('sine', 390, 1020, t + 0.02, 0.24, 0.05);
+  }
+
+  bomp() {
+    if (!this._ensure()) return;
+    const t = this.ctx.currentTime;
+    this._tone('sine', 190, 70, t, 0.2, 0.26);
+    this._noise(t, 0.06, 0.1, 'lowpass', 900);
+  }
+
+  // the yellow train's white block clicking back into place
+  click() {
+    if (!this._ensure()) return;
+    const t = this.ctx.currentTime;
+    this._noise(t, 0.05, 0.3, 'bandpass', 1700, 2);
+    this._tone('triangle', 620, 380, t, 0.07, 0.14);
+  }
+
+  // moving on to the next screen; and a level that isn't there yet: "uh-uh"
+  next() {
+    if (!this._ensure()) return;
+    const t = this.ctx.currentTime;
+    [659, 988].forEach((f, i) => this._tone('triangle', f, f, t + i * 0.09, 0.3, 0.12));
+  }
+
+  notYet() {
+    if (!this._ensure()) return;
+    const t = this.ctx.currentTime;
+    [330, 262].forEach((f, i) => this._tone('triangle', f, f, t + i * 0.16, 0.16, 0.13));
   }
 
   // the camera taking off: a soft rising rush of air (no voice clip)

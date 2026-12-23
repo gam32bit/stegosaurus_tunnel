@@ -1,4 +1,4 @@
-// Phase 2 stills: the pick screen, the show-off, the intro (phase 3: see
+// Phase 2 stills: the pick screen, the show-off, the intro (see
 // intro.mjs for its own stills), and a whole ride in the train. Same setup as shots.mjs:
 //   npx vite --port 5199 --strictPort & sleep 3; \
 //   HOME=$TMPDIR XDG_CONFIG_HOME=$TMPDIR node scripts/stills/pick.mjs <out-dir>; kill %1
@@ -14,7 +14,7 @@ const page = await browser.newPage({ viewport: { width: 412, height: 860 }, devi
 const errs = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errs.push(`${m.type()}: ${m.text()}`); });
 page.on('pageerror', (e) => errs.push('PAGEERROR ' + e.message));
-await page.goto(url + '?freeze');
+await page.goto(url + '?freeze&screen=pick');
 await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
 const adv = (sec) => page.evaluate((sec) => window.__game.advance(sec), sec);
 const info = () => page.evaluate(() => { const g = window.__game, r = g.rider;
@@ -25,15 +25,15 @@ await adv(0.6);
 await shot('p01-pick');
 await adv(1.3);
 await shot('p02-pick-later');
-// tap the right half: the train
-await page.mouse.click(300, 500);
+// tap the red train
+await page.mouse.click(320, 640);
 await adv(0.35);
 await shot('p03-train-picked');
 await adv(1.0);
 await shot('p04-showoff-end');
 await adv(0.5);
-await shot('p05-intro-trap-door');
-await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'ready' && n++ < 1200) g.advance(1 / 60, { render: false }); g.render(); });
+await shot('p05-trap-doors');
+await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'level' && n++ < 600) g.advance(1 / 60, { render: false }); g.advance(0.7, { render: false }); g.chooseLevel('stego'); while (g.state !== 'ready' && n++ < 4000) g.advance(1 / 60, { render: false }); g.render(); });
 await shot('p06-ready');
 
 const go = (target, extra = 0) => page.evaluate(([target, extra]) => {

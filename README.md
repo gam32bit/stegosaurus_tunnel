@@ -1,8 +1,8 @@
 # Stego
 
-A tap-to-go racing game for a toddler: drive the blue car or the train through
-living tunnels made of magnetic tiles — in the stegosaurus's mouth and out its
-tail. Built with three.js and Vite; plays in a phone browser.
+A tap-to-go racing game for a toddler: pick a driver and a toy car or train, and
+race through living tunnels made of magnetic tiles — in the stegosaurus's mouth
+and out its tail. Built with three.js and Vite; plays in a phone browser.
 
 ## Setup
 ```bash
@@ -17,14 +17,21 @@ npm run build    # static build into dist/
 npm run sounds   # voice memos in recordings/ → the game's sounds (see below)
 ```
 
-The game opens on a pick screen: tap the left half for the car, the right half
-for the train. The creature then comes alive (the camera circles it while it
-wags its tail, it roars, and it lowers its head to let him in); a tap skips
-that. A street light counts 3, 2, 1, and from green on, every tap drives. Extras while `npm run dev` is running:
+The screens go: title → who's driving (three drivers) → which vehicle (the blue
+car; the red, yellow and blue trains) → which level (the stegosaurus, and a
+"coming soon" slot) → the race. On each, a tap anywhere picks whatever is nearest.
+The creature then comes alive (the camera circles it while it wags its tail, it
+roars, and it lowers its head to let him in); a tap skips that. The driver walks
+up and hops in, a street light counts 3, 2, 1, and from green on, every tap drives.
+At the finish the driver jumps out and dances, and four buttons offer the same
+ride again, or another driver, vehicle or level. Extras while `npm run dev` is
+running:
 
-- `…/studio.html`: each vehicle on its own, to turn and compare with the real
-  toys (dev only, not in the build)
-- `?v=car` or `?v=train`: skip the pick screen, the intro and the first countdown
+- `…/studio.html`: each vehicle and driver on its own, to turn and compare with
+  the real toys (dev only, not in the build)
+- `?v=car`, `train` (the red one), `yellow` or `blue`: straight to the start line,
+  no screens, intro or first countdown; add `&who=guy`, `baby` or `boy`
+- `?screen=who`, `pick` or `level`: start on that screen
 - `?nointro`: ride again goes straight to the street light
 - `?debug`: frame rate and speed in the corner
 - `?size=small`, `big`, `bigger` or `biggest`: try the stegosaurus at another
@@ -43,7 +50,17 @@ voices, and saved in `public/sounds/` with a `clips.json` list the game reads.
 Until a moment has clips, a made-up stand-in sound plays for it.
 `recordings/` itself is never committed.
 
-Two sounds are always there: `crash.mp3` (bursting through a wall) and
-`train-song.mp3` (the train's song during a race). To cut the song again from a
-phone video of the toy, run `python3 scripts/song.py <video>` (needs ffmpeg,
+The drivers' lines (`guy-start.mp3`, `guy-end.mp3` and so on: one when a driver is
+picked, one at the finish) are cut by the same command from the phone videos in
+`references/` named at the top of `scripts/sounds.mjs`.
+
+Three more sounds are always there: `crash.mp3` (bursting through a wall), and
+`train-song.mp3` and `yellow-song.mp3` (the red and yellow trains' tunes during a
+race; the blue train just chugs). To cut a tune again from a phone video of the
+toy, run `python3 scripts/song.py red <video>` or `… yellow <video>` (needs ffmpeg,
 numpy and scipy); the times it cuts at are at the top of that script.
+
+## Checks
+`npm run smoke` tests the driving rules. `scripts/stills/flow.mjs` plays the whole
+game through its real buttons, on a phone held upright and on its side (each script
+in `scripts/stills/` says at the top how to run it).

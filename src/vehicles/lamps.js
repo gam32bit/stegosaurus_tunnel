@@ -29,6 +29,7 @@ export class LampRig {
       return l;
     });
     this.lamps = [OFF, OFF];
+    this.bright = 1; // turns both up or down together
   }
 
   // which lamps drive the two lights: e.g. [car.lamps[0], train.lamps[0]]
@@ -42,7 +43,7 @@ export class LampRig {
       lamp.anchor.updateWorldMatrix(true, false);
       light.position.setFromMatrixPosition(lamp.anchor.matrixWorld);
       light.color.copy(lamp.color);
-      light.intensity = lamp.intensity;
+      light.intensity = lamp.intensity * this.bright;
       light.distance = lamp.distance;
     }
   }

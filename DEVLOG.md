@@ -1,27 +1,25 @@
 # Devlog
 
 ## Now
-_Updated 2026-12-22_
+_Updated 2026-12-23_
 
-- **Works:** the whole stegosaurus game, start to finish, at the size Joseph
-  chose ("bigger"). Pick the car or train; the camera circles the whole
-  creature while it wags its tail; it roars; a street light counts 3, 2, 1, GO;
-  he races through gates and big-tile walls (vroom's crash sound) and out the
-  tail. The red toy train's own song plays from the first tap after green to
-  the finish line. All tests pass.
-- **Not yet checked:** nobody has listened to the cleaned-up song, the beeps or
-  the overall mix, and the phone's frame rate at "bigger" isn't known.
-- **It still needs the computer on.** Joseph means to put it on GitHub Pages.
-  The built game is tested at that kind of address. Publish only `dist/`
-  (Dylan's name is in the notes and review pages), and listen to
-  `public/sounds/train-song.mp3` for background voices first.
-- **Waiting on Joseph:** start the song at the tune (skipping about 7 s of
-  whistles and bell)? Ride again straight to the street light (now a 17 s wait
-  for a 20 s ride)? Is 20 s long enough?
-- **Next:** those answers; publishing, with a home-screen icon, before
-  Christmas; then the new toys, photographed in `references/` (a yellow train
-  with a face, a blue-gray train, three little figures). He'll say what they're
-  for. The centipede hasn't been started, and the plan says to cut it first.
+- **Works:** the whole game, title to finish. He picks a driver (Guy, Baby or
+  Baby Dylan), a vehicle (blue car; red, yellow or blue train) and a level; the
+  driver hops in, a street light counts down, he races, and at the end the
+  driver jumps out and dances. Four buttons then offer another go or another
+  driver, vehicle or level. Every test passes (`npm run check`).
+- **Half-done:** a second level, the four-storey barn, was built in another
+  session that closed without wrapping up. Its tests pass, but it's saved only
+  as an automatic snapshot, its five new files aren't in git yet, and it has no
+  entry here.
+- **Not checked, as far as this session knows:** how it sounds (the six voice clips, the yellow
+  train's tune, which was very quiet and is boosted a lot, and the red train's
+  song), and how smoothly it runs on the phone, above all the vehicle screen.
+- **Waiting on Joseph:** may it go on a public web page now that voices and
+  "BABY DYLAN" are in it? Start the red train's song at the tune, skipping about
+  7 s of whistles and bell? Ride again straight to the street light?
+- **Next:** play it on the phone; finish and commit the barn; then publishing,
+  with a home-screen icon, before Christmas.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
@@ -191,3 +189,37 @@ the countdown came from.
 **The street light** is drawn on the page, not in the 3D scene, so it stays big
 and clear of the vehicle either way up. Taps at the red light rev on the spot
 so mashing doesn't feel broken, and a finger still down on green sets off.
+
+## 2026-12-23 — drivers, two more trains, and a way through it all
+(Built on the 22nd.) **The voices are in git.** Joseph chose to commit the six
+driver clips along with everything else. His earlier OK for a public page
+assumed no voices or likeness, so that has to be asked again, and a public copy
+without them would need the history cleaned, not just the files deleted. Baby
+Dylan is `boy` in the code; his name on screen is in one place, `config.js`.
+
+**Mashing decides the design.** Each screen ignores taps until the camera has
+arrived, because taps on the title were picking drivers that were still specks
+in the distance. Tapping the same driver again only flashes the ring; it used to
+restart their line, so it stuttered. While the driver gets in, taps only hurry
+them, and that has to be undone at the finish or they leap out at double speed.
+The screens hold until the driver's line is over.
+
+**Things that had to give way.** The street light used to swing down as the
+driver walked up, and hid the jump, so it now waits until they're seated. On a
+phone lying down, the start-line view had always had the vehicle off the bottom
+of the screen; it now tips up only as far as the driver's feet allow. The
+headlamps bleached the pale trains wherever the camera faces them, so they're
+dimmed on the pick screen and at the finish.
+
+**The vanishing rings.** The glowing rings on the floor disappeared at one
+particular camera angle. The floor was two triangles 4 km across, and rounding
+put it in front of things 3 cm above it. Nudging its depth wasn't enough; cutting
+it into squares was.
+
+**The yellow tune** is two toots and then 16 beats, so the toots play once and
+only the 16 beats loop. The recording was so quiet that boosting it brings up the
+room as well: it's cleaned first, but nobody has listened for voices behind it. The
+blue train has the made-up chugging the red one started with, as Joseph asked.
+
+A test that compared two sound rates in real time failed whenever the computer
+was busy. It now counts the chugs themselves.

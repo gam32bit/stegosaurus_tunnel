@@ -2,19 +2,23 @@ import * as THREE from 'three';
 import { CFG } from './config.js';
 import { makeCar } from './vehicles/car.js';
 import { makeTrain } from './vehicles/train.js';
+import { makeYellow } from './vehicles/yellow.js';
+import { makeBlue } from './vehicles/blue.js';
+import { Character, CHARACTERS } from './characters.js';
 import { LampRig } from './vehicles/lamps.js';
 import { Sfx } from './sfx.js';
 
-// The vehicle studio: one vehicle at a time on a turntable, under the game's
-// own lights, for comparing with the photos in references/. A grown-up tool,
+// The studio: one vehicle or character at a time on a turntable, under the
+// game's own lights, for comparing with the photos in references/. A grown-up tool,
 // not part of the game; it only runs with `npm run dev` (open /studio.html).
 //
-// Buttons pick the vehicle and a view (¾, side, back = what the chase camera
+// Buttons pick the vehicle, who's driving it (or a character on their own), and a view (¾, side, back = what the chase camera
 // sees, front). "spin" turns the turntable, "roll" turns the wheels and
 // puffs the steam as if driving, "show off" plays its pick-screen reaction
 // with sound. Drag sideways to turn it by hand.
 //
 // URL extras for test stills: ?v=train&view=side&still (no buttons, frozen),
+// ?who=baby (in the vehicle; with ?v=none, alone), ?do=cheer|walk,
 // ?yaw=2.4&pitch=0.25&dist=4.2&fov=30 for any angle, ?bare (black backdrop).
 const q = new URLSearchParams(location.search);
 const num = (k, d) => (q.has(k) ? parseFloat(q.get(k)) : d);
@@ -49,16 +53,30 @@ if (!q.has('bare')) {
   scene.add(floor);
 }
 const rig = new LampRig(scene);
+rig.bright = CFG.finish.lamps; // as on the pick screen
 const sfx = new Sfx(CFG.sound);
 
-const vehicles = { car: makeCar(CFG), train: makeTrain(CFG, scene) };
+const vehicles = { car: makeCar(CFG), train: makeTrain(CFG, scene), yellow: makeYellow(CFG, scene), blue: makeBlue(CFG, scene) };
 for (const v of Object.values(vehicles)) scene.add(v.group);
-let current = null;
-function show(name) {
-  current = vehicles[name] ?? vehicles.car;
-  for (const v of Object.values(vehicles)) v.group.visible = v === current;
-  rig.use(...current.lamps);
-  document.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === current.name));
+const people = Object.fromEntries(CHARACTERS.map((n) => [n, new Character(n, scene, CFG)]));
+let current = vehicles.car, who = null, act = q.get('do') ?? 'idle';
+// v: a vehicle's name, 'none' = nobody's vehicle, just the character
+function show(v, w = who) {
+  who = people[w] ? w : null;
+  current = v === 'none' ? null : vehicles[v] ?? vehicles.car;
+  for (const x of Object.values(vehicles)) x.group.visible = x === current;
+  for (const [n, p] of Object.entries(people)) {
+    p.reset();
+    p.group.visible = n === who;
+    p.place(new THREE.Vector3(), 0);
+    if (n !== who) continue;
+    if (current) p.sitIn(current);
+    else if (act === 'walk') p._do((dt) => { p.gait = 'walk'; p.step += dt * CFG.characters.walkSpeed; return false; }); // on the spot
+    else p.mode = act === 'cheer' ? 'cheer' : 'idle';
+  }
+  if (current) rig.use(...current.lamps); else rig.use(null);
+  document.querySelectorAll('[data-v]').forEach((b) => b.classList.toggle('on', b.dataset.v === (current?.name ?? 'none')));
+  document.querySelectorAll('[data-who]').forEach((b) => b.classList.toggle('on', b.dataset.who === (who ?? '')));
 }
 
 const view = { ...(VIEWS[q.get('view')] ?? VIEWS.three) };
@@ -88,13 +106,14 @@ const spinBtn = document.getElementById('spin'), rollBtn = document.getElementBy
 const sync = () => { spinBtn.classList.toggle('on', spinning); rollBtn.classList.toggle('on', rolling); };
 spinBtn.onclick = () => { spinning = !spinning; sync(); };
 rollBtn.onclick = () => { rolling = !rolling; sync(); };
-document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => show(b.dataset.v)));
+document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { if (b.dataset.v === 'none' && !who) who = CHARACTERS[0]; show(b.dataset.v); }));
+document.querySelectorAll('[data-who]').forEach((b) => (b.onclick = () => show(current?.name ?? 'none', b.dataset.who)));
 document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => { setView(b.dataset.view); spinning = false; sync(); }));
 const showOff = () => {
   sfx.unlock();
+  if (!current) { people[who]?.react(); sfx.say(who, 'start'); return; }
   current.react();
-  // the same show-off as the pick screen
-  if (current.name === 'car') { sfx.rev(0, true); sfx.rev(0, true, 0.38); } else { sfx.chugga(); setTimeout(() => sfx.toot(2), 820); }
+  sfx.showOff(current, (sec, fn) => setTimeout(fn, sec * 1000)); // the same show-off as the pick screen
 };
 document.getElementById('show').onclick = showOff;
 
@@ -114,19 +133,22 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
 });
 
-show(q.get('v') ?? 'car');
+show(q.get('v') ?? 'car', q.get('who'));
 if (q.has('view')) setView(q.get('view'));
+for (const k of ['yaw', 'pitch', 'dist']) view[k] = num(k, view[k]);
 sync();
 
 function frame(dt) {
   if (spinning) turn += dt * 0.45;
   place();
-  current.update(dt, rolling ? 6 : 0, 0, 0);
+  if (current) current.update(dt, rolling ? 6 : 0, 0, 0);
+  if (who) people[who].update(dt);
   rig.update();
   renderer.render(scene, camera);
 }
 if (still) {
-  for (let i = 0; i < 90; i++) current.update(1 / 60, num('speed', 0), 0, 0); // settle, puff a little steam
+  for (let i = 0; i < num('n', 90); i++) { current?.update(1 / 60, num('speed', 0), 0, 0); if (who) people[who].update(1 / 60); } // settle, puff a little steam
+  current?.open?.(num('open', 0), true);
   frame(0);
   window.__ready = true;
 } else {

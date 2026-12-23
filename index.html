@@ -52,42 +52,99 @@
     .lamp.green b { font-size: calc(var(--lamp) * .42); }
     @keyframes popagain { 0% { transform: scale(1.8); } 60% { transform: scale(.9); } 100% { transform: scale(1); } }
     #light.show ~ #pips { visibility: hidden; } /* they share the top of the screen */
-    .round { position: fixed; border: none; border-radius: 50%; padding: 0; cursor: pointer;
+    .round { border: none; border-radius: 50%; padding: 0; cursor: pointer;
              background: rgba(255,255,255,.92); box-shadow: 0 3px 14px rgba(0,0,0,.4); }
-    /* the two finish buttons: ride again (arrow) and pick again (a picture of both vehicles) */
-    #again, #pickagain { top: 58%; width: 120px; height: 120px; transform: translate(-50%, -50%) scale(0);
-             transition: transform .45s cubic-bezier(.3,1.6,.5,1); overflow: hidden; }
-    #again { left: 30%; }
-    #pickagain { left: 70%; transition-delay: .15s; }
-    #again.show, #pickagain.show { transform: translate(-50%, -50%) scale(1); }
-    #pickagain img { width: 100%; height: 100%; display: block; }
-    #again svg, #restart svg { width: 60%; height: 60%; }
-    /* the pick screen: each half of the screen is one big invisible button */
-    .half { position: fixed; top: 0; bottom: 0; width: 50%; border: none; padding: 0; margin: 0;
-            background: transparent; cursor: pointer; display: none; }
-    #pickcar { left: 0; }
-    #picktrain { right: 0; }
-    body[data-mode="pick"] .half { display: block; }
-    /* "You selected TRAIN": flashes up in the middle when he picks; taps go
-       straight through it to the halves underneath, so he can still change his mind */
-    #picked { position: fixed; left: 0; right: 0; top: 13%; text-align: center; pointer-events: none;
+    .round:active, .card:active { filter: brightness(.88); }
+    /* which things show when: main.js sets body[data-mode] to the game's state */
+    #title, #zone, #levels { display: none; }
+    body[data-mode="title"] #title, body[data-mode="who"] #zone, body[data-mode="pick"] #zone { display: block; }
+    body[data-mode="level"] #levels { display: flex; }
+    #pips, #restart { visibility: hidden; }
+    body[data-mode="ride"] #pips, body[data-mode="ride"] #restart { visibility: visible; }
+
+    /* the title: STEGO in magnet tiles and a big play button; the whole screen is the button */
+    #title { position: fixed; inset: 0; width: 100%; height: 100%; border: none; padding: 0; margin: 0; background: transparent; cursor: pointer;
+             font: inherit; }
+    #name { --s: min(17.4vw, 24vh); position: absolute; left: 0; right: 0; top: calc(9vh + env(safe-area-inset-top));
+            display: flex; justify-content: center; gap: calc(var(--s) * .05); }
+    #name i { width: var(--s); height: var(--s); box-sizing: border-box; border-radius: calc(var(--s) * .13); display: grid; place-items: center;
+              font-style: normal; font-weight: 900; font-size: calc(var(--s) * .74); line-height: 1; color: #fff;
+              text-shadow: 0 calc(var(--s) * .035) 0 rgba(0,0,0,.28);
+              background: linear-gradient(135deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%) var(--c); border: calc(var(--s) * .065) solid rgba(255,255,255,.94);
+              box-shadow: 0 calc(var(--s) * .07) calc(var(--s) * .26) rgba(0,0,0,.5), inset 0 0 calc(var(--s) * .16) rgba(0,0,0,.22);
+              animation: drop .7s cubic-bezier(.3,1.5,.5,1) both, sway 3.2s ease-in-out infinite alternate; }
+    #name i:nth-child(1) { --c: #ff3b4e; --r: -6deg; animation-delay: .1s, .9s; }
+    #name i:nth-child(2) { --c: #ff9a1f; --r: 4deg; animation-delay: .2s, .4s; }
+    #name i:nth-child(3) { --c: #f5c400; --r: -3deg; animation-delay: .3s, 1.3s; }
+    #name i:nth-child(4) { --c: #1fbf6b; --r: 5deg; animation-delay: .4s, .1s; }
+    #name i:nth-child(5) { --c: #2f7dff; --r: -4deg; animation-delay: .5s, .7s; }
+    @keyframes drop { from { translate: 0 -60vh; } to { translate: 0 0; } }
+    @keyframes sway { from { transform: rotate(calc(var(--r) * .4)); } to { transform: rotate(var(--r)) translateY(6%); } }
+    #play { position: absolute; left: 50%; bottom: calc(8vh + env(safe-area-inset-bottom)); width: min(34vw, 30vh); aspect-ratio: 1; margin-left: calc(min(34vw, 30vh) / -2);
+            border-radius: 50%; background: #25d366; border: min(1.8vw, 1.6vh) solid #fff; box-sizing: border-box; display: grid; place-items: center;
+            box-shadow: 0 6px 30px rgba(0,0,0,.5); animation: pulse .8s ease-in-out infinite alternate; }
+    #play svg { width: 54%; height: 54%; margin-left: 9%; }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
+
+    /* pick a driver, pick a vehicle: the whole screen is one button, and the nearest one is picked */
+    #zone { position: fixed; inset: 0; width: 100%; height: 100%; border: none; padding: 0; margin: 0; background: transparent; cursor: pointer; }
+    #ask { position: fixed; left: 0; right: 0; top: calc(6vh + env(safe-area-inset-top)); text-align: center; pointer-events: none; color: #fff; font-weight: 900;
+           font-size: clamp(26px, min(9vw, 11vh), 56px); line-height: 1.1; text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 24px rgba(0,0,0,.6); opacity: 0; }
+    #ask.show { opacity: 1; transition: opacity .3s .35s; } /* (once the last banner has gone) */
+
+    /* "You selected RED TRAIN": flashes up when he picks; taps go straight
+       through it to what's underneath, so he can still change his mind */
+    #picked { --color: #3d7dff; position: fixed; left: 0; right: 0; top: calc(6vh + env(safe-area-inset-top)); text-align: center; pointer-events: none;
               opacity: 0; z-index: 6; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 24px rgba(0,0,0,.45); }
     #picked small { display: block; font-size: clamp(18px, min(6vw, 7vh), 34px); font-weight: 700; letter-spacing: .02em; }
-    #picked b { display: block; will-change: transform; font-size: clamp(40px, min(17vw, 19vh), 96px); font-weight: 900; line-height: 1;
-                letter-spacing: .04em; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; }
-    #picked.car b { color: #3d7dff; }
-    #picked.train b { color: #ff8a1f; }
+    #picked b { display: block; will-change: transform; color: var(--color); font-size: clamp(36px, min(15vw, 17vh), 92px); font-weight: 900; line-height: 1;
+                letter-spacing: .03em; -webkit-text-stroke: 3px #fff; paint-order: stroke fill; }
+    #picked.long b { font-size: clamp(26px, min(10.2vw, 15vh), 80px); }
     #picked.show { animation: pickpop .45s cubic-bezier(.2,1.6,.4,1) both; }
     #picked.show b { animation: pickflash .5s ease-in-out .45s infinite alternate; }
     #picked.out { animation: pickout .35s ease-in both; }
     @keyframes pickout { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(1.15); } }
     @keyframes pickpop { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
-    @keyframes pickflash { from { transform: scale(1); } to { transform: scale(1.08); } } /* size only: cheap to animate */
-    body[data-mode="pick"] #pips, body[data-mode="intro"] #pips, body[data-mode="swoop"] #pips,
-    body[data-mode="count"] #pips,
-    body[data-mode="pick"] #restart, body[data-mode="intro"] #restart, body[data-mode="swoop"] #restart,
-    body[data-mode="count"] #restart { display: none; }
-    #restart { top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
+    @keyframes pickflash { from { transform: scale(1); } to { transform: scale(1.06); } } /* size only: cheap to animate */
+
+    /* the levels: big picture cards, one above the other, or side by side on a phone lying down */
+    #levels { position: fixed; left: 0; right: 0; top: calc(17vh + env(safe-area-inset-top)); justify-content: center; align-items: center;
+              flex-direction: column; gap: 2.4vh; pointer-events: none; }
+    .card { --w: min(74vw, 40vh); pointer-events: auto; width: var(--w); padding: 0; border: calc(var(--w) * .022) solid #fff; border-radius: calc(var(--w) * .07); overflow: hidden;
+            background: #fff; cursor: pointer; font: inherit; color: #1d2230; box-shadow: 0 8px 28px rgba(0,0,0,.55);
+            animation: cardin .5s cubic-bezier(.3,1.5,.5,1) both; }
+    .card img { display: block; width: 100%; height: calc(var(--w) * .6); object-fit: cover; }
+    .card b { display: block; background: #fff; padding: .28em 0 .34em; font-size: calc(var(--w) * .092); font-weight: 900; letter-spacing: .03em; line-height: 1; }
+    .card.soon { background: #aab2c8; --w: min(52vw, 27vh); animation-delay: .12s; }
+    .card.soon i { display: grid; place-items: center; height: calc(var(--w) * .5); font-style: normal; font-size: calc(var(--w) * .4); font-weight: 900; color: #6d7694;
+                   background: repeating-linear-gradient(45deg, #20263a 0 14px, #262d44 14px 28px); }
+    .card.soon b { background: #aab2c8; }
+    .card.soon.no { animation: no .45s ease-in-out; }
+    @keyframes cardin { from { transform: scale(0); } to { transform: scale(1); } }
+    @keyframes no { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-9px) rotate(-2deg); } 40%, 80% { transform: translateX(9px) rotate(2deg); } }
+
+    /* the finish: ride again (the big one), then another driver, vehicle or level */
+    #menu { --b: min(20vw, 21vh); position: fixed; left: 0; right: 0; bottom: calc(3.5vh + env(safe-area-inset-bottom)); display: flex; justify-content: center;
+            align-items: center; gap: calc(var(--b) * .15); pointer-events: none; visibility: hidden; }
+    #menu .round { width: var(--b); height: var(--b); overflow: hidden; display: grid; place-items: center; transform: scale(0);
+                   border: calc(var(--b) * .05) solid #fff; box-sizing: border-box; }
+    #menu #again { width: calc(var(--b) * 1.3); height: calc(var(--b) * 1.3); background: #25d366; }
+    #menu.show { visibility: visible; pointer-events: auto; }
+    #menu.show .round { transform: scale(1); transition: transform .45s cubic-bezier(.3,1.6,.5,1); }
+    #menu.show .round:nth-child(2) { transition-delay: .12s; } #menu.show .round:nth-child(3) { transition-delay: .22s; } #menu.show .round:nth-child(4) { transition-delay: .32s; }
+    #menu img { width: 100%; height: 100%; display: block; object-fit: cover; }
+    #again svg, #restart svg { width: 60%; height: 60%; }
+    @media (orientation: landscape) {
+      #name { --s: min(9.4vw, 24vh); right: 46%; top: 20vh; }
+      #play { left: 27%; bottom: 13vh; }
+      /* two buttons in each corner, the party between them */
+      #menu { justify-content: flex-start; padding: 0 calc(3vw + env(safe-area-inset-right)) 0 calc(3vw + env(safe-area-inset-left)); }
+      #pickwho { margin-right: auto; }
+      #levels { flex-direction: row; gap: 4vw; top: calc(20vh + env(safe-area-inset-top)); }
+      .card { --w: min(40vw, 58vh); }
+      .card.soon { --w: min(28vw, 40vh); }
+    }
+    #restart { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
                width: 44px; height: 44px; opacity: .8; }
     #debug { position: fixed; bottom: calc(70px + env(safe-area-inset-bottom)); left: 12px; display: none;
              background: rgba(20,24,34,.8); color: #d9e6fa; font: 12px/1.5 ui-monospace, monospace;
@@ -98,14 +155,23 @@
   <div id="hint">tap tap tap to go! &nbsp;·&nbsp; tap a side to turn</div>
   <div id="light" aria-hidden="true"><div class="lamp red"><b></b></div><div class="lamp yellow"><b></b></div><div class="lamp green"><b></b></div></div>
   <div id="pips"><i></i><i></i><i></i></div>
-  <div id="picked"><small>You selected</small><b></b></div>
-  <button id="again" class="round" aria-label="Ride again">
-    <svg viewBox="0 0 24 24" fill="none" stroke="#1d2230" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg>
+  <div id="ask"></div>
+  <button id="title" aria-label="Play">
+    <span id="name" aria-hidden="true"><i>S</i><i>T</i><i>E</i><i>G</i><i>O</i></span>
+    <span id="play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"><path d="M5 3.5v17l15-8.5z"/></svg></span>
   </button>
-  <button id="pickagain" class="round" aria-label="Pick again"><img alt="" /></button>
-  <button id="pickcar" class="half" aria-label="The blue car"></button>
-  <button id="picktrain" class="half" aria-label="The train"></button>
+  <button id="zone" aria-label="Tap the one you want"></button>
+  <div id="levels"></div>
+  <div id="picked"><small>You selected</small><b></b></div>
+  <div id="menu">
+    <button id="again" class="round" aria-label="Ride again">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg>
+    </button>
+    <button id="pickwho" class="round" aria-label="Pick a driver"><img alt="" /></button>
+    <button id="pickagain" class="round" aria-label="Pick a vehicle"><img alt="" /></button>
+    <button id="picklevel" class="round" aria-label="Pick a level"><img alt="" /></button>
+  </div>
   <button id="restart" class="round" aria-label="Start over">
     <svg viewBox="0 0 24 24" fill="none" stroke="#1d2230" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
       <path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg>

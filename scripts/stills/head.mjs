@@ -24,7 +24,7 @@ const only = process.argv[4];
 // the pick screen as the game shows it
 if (!only) {
   const p2 = await browser.newPage({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1.5 });
-  await p2.goto('http://localhost:5199/?freeze');
+  await p2.goto('http://localhost:5199/?freeze&screen=level');
   await p2.waitForFunction(() => window.__game);
   await p2.evaluate(() => { document.getElementById('hint')?.remove(); window.__game.advance(0.5); });
   await p2.screenshot({ path: `${out}/${prefix}-pick.png` });

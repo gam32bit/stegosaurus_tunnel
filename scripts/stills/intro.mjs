@@ -37,20 +37,19 @@ const toIntroT = (target) => page.evaluate((target) => {
 const times = () => page.evaluate(() => window.__game.intro?.plan.T);
 
 if (only === 'all' || only === 'intro') {
-  await page.goto(url + '?freeze');
+  await page.goto(url + '?freeze&screen=pick');
   await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
   await adv(0.6);
   await shot('i01-pick-waiting');
-  await page.mouse.click(300, 500); // the train
-  await adv(1.3 + 0.02);              // its show-off, then off we go
+  await page.evaluate(() => window.__game.setOffIn('train')); // its show-off, then the level, and off we go
   const T = await times();
   console.log('times', JSON.stringify(T));
-  check('picking starts the intro', (await page.evaluate(() => window.__game.state)) === 'intro');
-  // early taps (still mashing from the pick screen) must not skip it
+  check('picking a level starts the intro', (await page.evaluate(() => window.__game.state)) === 'intro');
+  // early taps (still mashing from the level screen) must not skip it
   await page.evaluate(() => { window.__game.tap(); window.__game.advance(1 / 60); });
   check('a tap in the first moment does not skip', (await page.evaluate(() => window.__game.state)) === 'intro' && !(await page.evaluate(() => window.__game.intro.skipped)));
   await toIntroT(0.7);
-  await shot('i02-trap-door');
+  await shot('i02-level-picked');
   // (the banner fades on a real-time page animation as the camera takes off;
   // this script's clock is frozen, so take it away by hand at that moment)
   await toIntroT(T.fly0 + 0.05);
@@ -84,11 +83,10 @@ if (only === 'all' || only === 'intro') {
 
 if (only === 'all' || only === 'skip') {
   // skip it: from the pick screen, tap during the flight
-  await page.goto(url + '?freeze');
+  await page.goto(url + '?freeze&screen=pick');
   await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
   await adv(0.3);
-  await page.mouse.click(90, 500); // the car
-  await adv(1.32);
+  await page.evaluate(() => window.__game.setOffIn('car'));
   const T = await times();
   await toIntroT(T.roar0 + 0.6); // mid-roar, rainbow running
   await page.evaluate(() => document.getElementById('picked').style.setProperty('display', 'none'));
@@ -104,11 +102,10 @@ if (only === 'all' || only === 'skip') {
   await shot('s02-skipped-ready');
   // …and from the far side of the big circle, hundreds of meters off: it cuts
   // to the head, then swoops, never rushing through the creature
-  await page.goto(url + '?freeze');
+  await page.goto(url + '?freeze&screen=pick');
   await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
   await adv(0.3);
-  await page.mouse.click(90, 500);
-  await adv(1.32);
+  await page.evaluate(() => window.__game.setOffIn('car'));
   await toIntroT((await times()).fly0 + 4);
   await page.evaluate(() => document.getElementById('picked').style.setProperty('display', 'none'));
   const start = () => page.evaluate(() => { const g = window.__game; return g.camera.position.distanceTo(g.rider.pos); });
@@ -161,7 +158,8 @@ if (only === 'all' || only === 'finish') {
   await adv(0.02); // (draws the current moment)
   await page.waitForTimeout(600); // real time: the buttons pop in on a page animation
   await shot('f03-buttons');
-  check('ride again / pick again appear on the game clock', await page.evaluate(() => document.getElementById('again').classList.contains('show')));
+  await adv(1.2);
+  check('the four buttons appear on the game clock', await page.evaluate(() => document.getElementById('menu').classList.contains('show')));
   await adv(2.5);
   await shot('f04-settled');
   const rest = await page.evaluate(() => { const g = window.__game, segs = g.stego.segs; g.advance(1.5, { render: false });

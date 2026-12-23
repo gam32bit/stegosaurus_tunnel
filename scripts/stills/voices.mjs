@@ -77,7 +77,7 @@ if (list.roar.length && list.finish.length) {
   // roar — nothing left over from the finish ("you did it!" queued behind the
   // happy roar) may hold the voice or talk over it
   await page.evaluate(() => { const g = window.__game; let n = 0;
-    while (!document.getElementById('again').classList.contains('show') && n++ < 600) g.advance(1 / 60, { render: false });
+    while (!document.getElementById('menu').classList.contains('show') && n++ < 600) g.advance(1 / 60, { render: false });
     window.__starts.length = 0; g.rideAgain();
     while (g.intro && g.intro.t < g.intro.plan.T.roar0 + 0.1) g.advance(1 / 60, { render: false }); });
   const again = (await page.evaluate(() => window.__starts)).filter((s) => isGroup(s, 'roar'));

@@ -1,5 +1,5 @@
-// The pick screen with a real touchscreen: one tap picks, the intro, the swoop
-// and the countdown follow, the next tap drives. It also asks: does ONE tap turn the sound on? Chrome only
+// The screens with a real touchscreen: title, driver, vehicle, level, then the
+// intro and the countdown follow, and the next tap drives. It also asks: does ONE tap turn the sound on? Chrome only
 // lets sound start after a real touch (and counts a touch when the finger
 // lifts), so this runs WITHOUT the autoplay flag the still scripts use, with
 // a touchscreen, and taps like a finger. Same setup as shots.mjs:
@@ -13,7 +13,7 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=user-gesture-required'],
 });
 // It's slow in one go (~90 s): give it part numbers to run only those, and run
-// the parts side by side, e.g. `sound.mjs 1`, `sound.mjs 2,3,5,6`, `sound.mjs 7`.
+// the parts side by side, e.g. `sound.mjs 1`, `sound.mjs 3,5,6`, `sound.mjs 7,8`.
 const parts = process.argv[2]?.split(',');
 const part = (n) => !parts || parts.includes(String(n));
 let failures = 0;
@@ -51,35 +51,45 @@ let enforced;
 }
 const soundCheck = (name, ok, detail) => (enforced ? check(name, ok, detail) : console.log(`n/a   ${name}  (${detail})`));
 
-// 1. the pick screen: one tap on the train's half
+// 1. the title: one tap anywhere, then on through the screens by touch
 if (part(1)) {
   const page = await fresh();
-  await page.touchscreen.tap(320, 520);
+  await page.touchscreen.tap(320, 420);
   await page.waitForTimeout(250);
   const st = await audio(page);
-  soundCheck('one tap on the train starts the sound', st === 'running', `audio ${st}`);
-  check('…and picks the train', (await page.evaluate(() => window.__game.pick.chosen)) === 'train');
-  // show-off + intro + swoop + countdown (~19 s of game time; this software-drawn browser
-  // runs the game slower than real time, so wait for it rather than a fixed time)
+  soundCheck('one tap on the title starts the sound', st === 'running', `audio ${st}`);
+  check('…and goes to the drivers', (await page.evaluate(() => window.__game.state)) === 'who');
+  const waitFor = (cond) => page.waitForFunction((c) => new Function('g', `return ${c}`)(window.__game), cond, { timeout: 60000, polling: 100 }).catch(() => {});
+  const at = (kind, name) => page.evaluate(([kind, name]) => { // where it is on the screen
+    const g = window.__game, v = g[kind].spots[name].pos.clone().setY(0.4).project(g.camera);
+    return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight];
+  }, [kind, name]);
+  await waitFor('g.stage.arrived');
+  await page.touchscreen.tap(...await at('who', 'baby'));
+  await page.waitForTimeout(100);
+  check('a tap picks a driver', (await page.evaluate(() => window.__game.who.chosen)) === 'baby');
+  await waitFor("g.state === 'pick' && g.stage.arrived && g.pick.t > 1.2");
+  await page.touchscreen.tap(...await at('pick', 'train'));
+  await page.waitForTimeout(100);
+  check('a tap picks a vehicle', (await page.evaluate(() => window.__game.pick.chosen)) === 'train');
+  await waitFor("g.state === 'level' && (g.cardsAt ??= g.t) + 1 < g.t"); // a second on the game's clock (slower than real time here)
+  const card = await page.locator('.card[data-level="stego"]').boundingBox();
+  await page.touchscreen.tap(card.x + card.width / 2, card.y + card.height / 2);
+  await page.waitForTimeout(100);
+  check('a tap on the card picks the level', (await page.evaluate(() => window.__game.state)) === 'intro');
+  // a tap skips the intro; then getting in and the countdown (this software-drawn
+  // browser runs slower than real time, so wait for it rather than a fixed time)
   const t0 = Date.now();
+  await waitFor('g.intro.t > g.intro.plan.T.skipFrom + 0.2');
+  await page.touchscreen.tap(206, 600);
   await page.waitForFunction(() => window.__game.state === 'ready', null, { timeout: 100000, polling: 100 }).catch(() => {});
-  check('…then the ride is ready behind it', (await page.evaluate(() => [window.__game.state, window.__game.vehicle].join())) === 'ready,train',
+  check('…then the ride is ready behind it', (await page.evaluate(() => [window.__game.state, window.__game.vehicle, window.__game.driver.name].join())) === 'ready,train,baby',
     `after ${((Date.now() - t0) / 1000).toFixed(1)} s real time`);
   // the next tap drives
   await page.touchscreen.tap(206, 600);
   await page.waitForTimeout(200);
   const r = await page.evaluate(() => [window.__game.state, window.__game.rider.speed]);
   check('a tap after the green light drives off', r[0] === 'ride' && r[1] > 0, `state ${r[0]}, speed ${r[1].toFixed(1)}`);
-  await page.context().close();
-}
-// 2. the car's half
-if (part(2)) {
-  const page = await fresh();
-  await page.touchscreen.tap(90, 400);
-  await page.waitForTimeout(250);
-  const st = await audio(page);
-  soundCheck('one tap on the car starts the sound', st === 'running', `audio ${st}`);
-  check('one tap on the car picks the car', (await page.evaluate(() => window.__game.pick.chosen)) === 'car');
   await page.context().close();
 }
 // 3. skipping the pick screen (?v=car): the very first driving tap
@@ -144,8 +154,8 @@ if (part(6)) {
   // the train's sounds are timed by the sound clock, so it runs in real time:
   // 6 seconds of driving, tapping gently, then hammering. (Its song plays in
   // place of the steady chug, so what's left is one chuff per tap.)
-  const live = async (every) => {
-    await page.goto('http://localhost:5199/?v=train');
+  const live = async (every, v = 'train') => {
+    await page.goto(`http://localhost:5199/?v=${v}`);
     await page.waitForFunction(() => window.__game);
     return page.evaluate((every) => new Promise((res) => {
       const g = window.__game;
@@ -164,6 +174,11 @@ if (part(6)) {
   console.log(`      train, tapping gently: ${(calm.src / calm.secs).toFixed(1)} hisses a second; hammering: ${(mash.src / mash.secs).toFixed(1)} a second (speed ${mash.speed.toFixed(0)})`);
   check('train: every tap still gives a chuff over the song', calm.src / calm.secs >= 4, `${(calm.src / calm.secs).toFixed(1)} a second`);
   check('train: hammering doesn\'t turn it into a buzz (≤ 25 hisses a second)', mash.src / mash.secs <= 25, `${(mash.src / mash.secs).toFixed(1)} a second`);
+  // the blue train has no song: it chugs steadily as it rolls, and chuffs with each tap
+  const blue = await live(150, 'blue'), wild = await live(10, 'blue');
+  console.log(`      blue train, tapping gently: ${(blue.src / blue.secs).toFixed(1)} hisses a second; hammering: ${(wild.src / wild.secs).toFixed(1)} a second`);
+  check('blue train: chugs by itself on top of the chuffs', blue.src / blue.secs > calm.src / calm.secs + 1, `${(blue.src / blue.secs).toFixed(1)} a second, the red one ${(calm.src / calm.secs).toFixed(1)}`);
+  check('blue train: hammering doesn\'t turn it into a buzz (≤ 35 hisses a second)', wild.src / wild.secs <= 35, `${(wild.src / wild.secs).toFixed(1)} a second`);
   await ctx.close();
 }
 // 7. the red train's song and the wall's crash: which recordings play, when.
@@ -185,12 +200,13 @@ if (part(7)) {
   const adv = (sec) => page.evaluate((sec) => window.__game.advance(sec, { render: false }), sec);
   const drive = () => page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'finish' && n < 6000) { if (n++ % 9 === 0) g.tap(); g.advance(1 / 60, { render: false }); } g.advance(3, { render: false }); });
   const skipIntro = () => page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'ready' && n++ < 3000) { g.tap(); g.advance(1 / 60, { render: false }); } });
-  await page.goto('http://localhost:5199/?freeze');
+  await page.goto('http://localhost:5199/?freeze&screen=pick');
   await page.waitForFunction(() => window.__game);
-  await page.evaluate(() => { window.__game.advance(0.2); window.__game.choose('train'); });
+  await page.evaluate(() => { window.__game.advance(0.7); window.__game.choose('train'); });
   await ready();
   check('no song yet while he can still change his mind', (await songs()).length === 0);
-  await adv(1.4);
+  const toLevel = () => page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'level' && n++ < 600) g.advance(1 / 60, { render: false }); g.advance(0.7, { render: false }); g.chooseLevel('stego'); });
+  await toLevel();
   await skipIntro(); // (tapping all the way through the intro and the countdown)
   check('still no song after the intro and the countdown, however much he taps', (await songs()).length === 0);
   await page.evaluate(() => window.__game.tap());
@@ -212,12 +228,62 @@ if (part(7)) {
   await page.evaluate(() => window.__game.startOver());
   check('starting over mid-race stops it', (await songs())[1].stopped);
   await page.evaluate(() => window.__game.toPick());
-  await page.evaluate(() => { window.__game.advance(0.2); window.__game.choose('car'); });
-  await adv(1.4);
+  await page.evaluate(() => { window.__game.advance(0.7); window.__game.choose('car'); });
+  await toLevel();
   await skipIntro();
   await drive();
   check('the car rides without it (and still crashes through its walls)', (await songs()).length === 2 && (await crashes()) === 6, `${await crashes()} crashes in all`);
   check('no sound file is missing', missing.length === 0, missing.join(', '));
+  await ctx.close();
+}
+// 8. the yellow train's tune, and what each driver says and when. Every
+// recording is noted by name as it starts.
+if (part(8)) {
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    window.__said = [];
+    const S = AudioBufferSourceNode.prototype, start = S.start, stop = S.stop;
+    S.start = function (when = 0, from = 0, len) {
+      const name = [...(window.__game?.sfx.clips ?? [])].find(([, b]) => b === this.buffer)?.[0];
+      if (name) window.__said.push(this.__n = { name, at: Math.max(when, this.context.currentTime), from, len, loop: this.loop && [this.loopStart, this.loopEnd], secs: this.buffer.duration, stopped: false });
+      return len === undefined ? start.call(this, when, from) : start.call(this, when, from, len);
+    };
+    S.stop = function (...a) { if (this.__n) this.__n.stopped = true; return stop.apply(this, a); };
+  });
+  const said = (skip = 0) => page.evaluate((skip) => window.__said.slice(skip), skip);
+  const names = async (skip) => (await said(skip)).map((c) => c.name).join(', ');
+  await page.goto('http://localhost:5199/?freeze');
+  await page.waitForFunction(() => window.__game);
+  await page.evaluate(() => { window.__game.advance(0.2); window.__game.start(); });
+  await page.waitForFunction(() => window.__game.sfx.clips.size >= 9, null, { timeout: 15000 }).catch(() => {});
+  const have = await page.evaluate(() => [...window.__game.sfx.clips.keys()].sort().join(', '));
+  check('all nine recordings load', have === 'baby-end, baby-start, boy-end, boy-start, crash, guy-end, guy-start, train-song, yellow-song', have);
+  await page.evaluate(() => window.__game.advance(2.2));
+  await page.evaluate(() => { window.__game.chooseWho('guy'); window.__game.advance(0.3); });
+  check('picking Guy plays Guy\'s line', (await names()) === 'guy-start', await names());
+  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 6; i++) { g.chooseWho('guy'); g.advance(0.15, { render: false }); } });
+  check('…and tapping him again and again doesn\'t start it over', (await names()) === 'guy-start' && !(await said())[0].stopped, await names());
+  await page.evaluate(() => { window.__game.chooseWho('boy'); window.__game.advance(0.3); });
+  check('changing to Baby Dylan cuts Guy off and plays his instead', (await names()) === 'guy-start, boy-start' && (await said())[0].stopped, await names());
+  const left = await page.evaluate(() => { const g = window.__game; let n = 0; while (!g.who.leaving && n++ < 600) { if (n % 9 === 0) g.chooseWho('boy'); g.advance(1 / 60, { render: false }); } return g.who.reactT; });
+  check('mashing on Baby Dylan plays his line just once, through to the end', (await names()) === 'guy-start, boy-start' && !(await said())[1].stopped, await names());
+  check('…and the screen waits for it to finish, but no longer', left < (await said())[1].secs + 0.5 && left >= (await said())[1].secs, `left after ${left.toFixed(2)} s, the line is ${(await said())[1].secs.toFixed(2)} s`);
+  await page.evaluate(() => { const g = window.__game; while (g.state !== 'pick') g.advance(1 / 60, { render: false }); g.setOffIn('yellow'); });
+  const toot = (await said(2))[0];
+  check('the yellow train shows off with its own two toots', toot?.name === 'yellow-song' && !toot.loop && toot.from === 0 && toot.len < 0.79, JSON.stringify(toot));
+  await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'ready' && n++ < 3000) { g.tap(); g.advance(1 / 60, { render: false }); } });
+  check('…and is quiet until the green light', (await said(3)).length === 0, await names(3));
+  await page.evaluate(() => window.__game.tap());
+  const tune = (await said(3))[0];
+  check('its tune starts on the first tap: the toots once, then round and round 16 beats', tune?.name === 'yellow-song' && tune.from === 0 && tune.loop && Math.abs(tune.loop[0] - 0.79) < 1e-6 && Math.abs(tune.loop[1] - 6.73) < 1e-6 && tune.loop[1] < tune.secs, JSON.stringify(tune));
+  await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'finish' && n++ < 6000) { if (n % 9 === 0) g.tap(); g.advance(1 / 60, { render: false }); } });
+  check('…and stops at the finish line', (await said(3))[0].stopped);
+  const before = (await said()).length;
+  await page.evaluate(() => window.__game.advance(5, { render: false }));
+  check('at the finish Baby Dylan says his finish line, once', (await names(before)) === 'boy-end', await names(before));
+  await page.evaluate(() => window.__game.rideAgain());
+  check('ride again cuts it off', (await said(before))[0].stopped);
   await ctx.close();
 }
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
