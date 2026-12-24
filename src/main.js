@@ -322,7 +322,28 @@ const startPos = new THREE.Vector3();
 let hintShown = false, celebrated = false;
 // index.html shows and hides things by mode; `question` is the screen's heading
 const ui = (mode, question = '') => { document.body.dataset.mode = mode; heading(question); };
-const heading = (text) => { if (text) ask.textContent = text; ask.classList.toggle('show', !!text); };
+const heading = (text) => {
+  if (text) { tileWords(ask, text); ask.setAttribute('aria-label', text.replace('\n', ' ')); }
+  ask.classList.toggle('show', !!text);
+};
+// write something in magnet tiles, a letter on each (index.html, .tiles); \n starts a new row
+function tileWords(el, text) {
+  const C = ['#ff3b4e', '#ff9a1f', '#f5c400', '#1fbf6b', '#2f7dff', '#9a5cd8'], R = [-6, 4, -3, 5, -4, 3];
+  el.replaceChildren(...text.split('\n').map((line, r) => {
+    const row = document.createElement('span');
+    let i = 0;
+    for (const letter of line) {
+      if (letter === ' ') { row.append(document.createElement('u')); continue; }
+      const tile = document.createElement('i');
+      tile.textContent = letter;
+      if (letter === '’') tile.className = 'slim';
+      tile.style.cssText = `--c: ${C[(i + 2 * r) % 6]}; --r: ${R[(i + r) % 6]}deg; --n: ${r * 6 + i}`;
+      row.append(tile);
+      i++;
+    }
+    return row;
+  }));
+}
 const enter = (name, question) => {
   state = name; since = t; ui(name, question);
   // the wall of tiles is up behind the three pick screens: it clicks together while the
@@ -444,23 +465,12 @@ const pivot = F.head.clone().lerp(F.mid, 0.35), UP = new THREE.Vector3(0, 1, 0),
 // in front of the head and a little to one side, drifting gently to and fro
 function titleView(camera, pos, lookAt) {
   out.copy(F.axis).applyAxisAngle(UP, THREE.MathUtils.degToRad(15 + 5 * Math.sin(t * 0.22)));
-  const wide = camera.aspect > 1;
-  pos.copy(pivot).addScaledVector(out, (wide ? 78 : 74) * SIZE).setY(20 * SIZE);
-  lookAt.copy(F.head).lerp(F.mid, 0.06).setY(wide ? 9 : 8);
-  // on a phone lying down, the letters are on the left and the creature on the right
-  if (wide) lookAt.addScaledVector(out.crossVectors(UP, out).normalize(), -21 * SIZE);
+  const c = CFG.title[camera.aspect > 1 ? 'sideways' : 'upright'];
+  pos.copy(pivot).addScaledVector(out, c.back * SIZE).setY(c.up * SIZE);
+  lookAt.copy(F.head).lerp(F.mid, 0.06).setY(c.aim);
+  lookAt.addScaledVector(out.crossVectors(UP, out).normalize(), -c.right * SIZE);
 }
-// its name, in tiles: a word to a row
-['STEGO', 'SAURUS', 'TUNNEL'].forEach((word, r) => {
-  const row = document.createElement('span'), C = ['#ff3b4e', '#ff9a1f', '#f5c400', '#1fbf6b', '#2f7dff', '#9a5cd8'], R = [-6, 4, -3, 5, -4, 3];
-  [...word].forEach((letter, i) => {
-    const el = document.createElement('i'), n = r * 6 + i;
-    el.textContent = letter;
-    el.style.cssText = `--c: ${C[(i + 2 * r) % 6]}; --r: ${R[(i + r) % 6]}deg; --n: ${n}`;
-    row.append(el);
-  });
-  $('name').append(row);
-});
+tileWords($('name'), 'STEGO\nSAURUS\nTUNNEL');
 let woke = -99; // when he tapped the title
 function toTitle() {
   resetRace();
@@ -500,7 +510,7 @@ function toWho(glide = 0) {
   rig.use();
   who.enter();
   stage.to(who.view, glide);
-  enter('who', "Who's driving?");
+  enter('who', 'WHO’S\nDRIVING?');
 }
 function chooseWho(name) {
   if (state !== 'who' || who.leaving || !settled()) return;
@@ -530,7 +540,7 @@ function toPick(fromWho = false) {
   pick.enter();
   rig.use(vehicles.car.lamps[0], vehicles.train.lamps[0]);
   rig.bright = CFG.screens.lamps;
-  enter('pick', 'Pick your ride!');
+  enter('pick', 'PICK YOUR\nRIDE!');
 }
 let lastShowOff = -9;
 function choose(name) {
@@ -584,7 +594,7 @@ function atStartLine() {
 function toLevel(fromPick = false) {
   if (!fromPick) atStartLine();
   bannerOut();
-  enter('level', 'Where to?');
+  enter('level', 'WHERE TO?');
 }
 function chooseLevel(id) {
   sfx.unlock();
@@ -604,7 +614,7 @@ function chooseLevel(id) {
   changeLevel(id); // (behind the wall)
   pick.lift(creature.ringY ?? 0);
   startIntro(CFG.level.hold, stage.look);
-  later(CFG.level.breakAfter, () => { if (state !== 'intro') return; wall.burst(); sfx.crash(); driver.hop(); });
+  later(CFG.level.breakAfter, () => { if (state !== 'intro') return; wall.burst(); sfx.boom(); driver.hop(); });
 }
 for (const l of CFG.levels) {
   const b = document.createElement('button');
@@ -839,7 +849,7 @@ function tick(dt) {
   wall.update(dt);
   floor.material.color.lerp(level.scenery.floor, Math.min(1, dt * 6));
   // nothing behind the wall can be seen, so it isn't drawn, and holds still
-  const seen = level.group.visible = !(wall.up && stage.arrived);
+  const seen = level.group.visible = !wall.up;
   if (seen) course.update(dt, t);
 
   if (BEFORE.has(state)) {

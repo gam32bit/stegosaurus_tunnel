@@ -1,25 +1,23 @@
 # Devlog
 
 ## Now
-_Updated 2026-12-23_
+_Updated 2026-12-24_
 
-- **Works:** the whole game, title to finish. He picks a driver (Guy, Baby or
-  Baby Dylan), a vehicle (blue car; red, yellow or blue train) and a level; the
-  driver hops in, a street light counts down, he races, and at the end the
-  driver jumps out and dances. Four buttons then offer another go or another
-  driver, vehicle or level. Every test passes (`npm run check`).
-- **Half-done:** a second level, the four-storey barn, was built in another
-  session that closed without wrapping up. Its tests pass, but it's saved only
-  as an automatic snapshot, its five new files aren't in git yet, and it has no
-  entry here.
-- **Not checked, as far as this session knows:** how it sounds (the six voice clips, the yellow
-  train's tune, which was very quiet and is boosted a lot, and the red train's
-  song), and how smoothly it runs on the phone, above all the vehicle screen.
-- **Waiting on Joseph:** may it go on a public web page now that voices and
-  "BABY DYLAN" are in it? Start the red train's song at the tune, skipping about
-  7 s of whistles and bell? Ride again straight to the street light?
-- **Next:** play it on the phone; finish and commit the barn; then publishing,
-  with a home-screen icon, before Christmas.
+- **Works:** the whole game, title to finish, with three levels: the stegosaurus, the
+  four-storey barn and the race track against four toy horses. He picks a driver (Guy,
+  Baby, Baby Dylan or the dog), a vehicle (blue car; red, yellow or blue train) and a
+  level. Every test passes (`npm run check`).
+- **Not checked on a real phone:** the new title screen and the tile letters, and how
+  smoothly it all runs, above all the vehicle screen, which now has swaying letters
+  too. Also how it sounds, as far as this session knows.
+- **Missing here:** the barn and the race track were built in sessions that closed
+  without wrapping up, so this log has no entry on why they are the way they are.
+- **Waiting on Joseph:** should "You selected BLUE CAR" be in tiles too? May it go on a
+  public web page now that "BABY DYLAN" and voices are in it (since today the clips for
+  the dog, the farm and the falling wall are in git too)? Start the red train's
+  song at the tune, skipping about 7 s of whistles and bell? Ride again straight to the
+  street light?
+- **Next:** play it on the phone; then, if he says yes, publishing with a home-screen icon.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
@@ -223,3 +221,17 @@ blue train has the made-up chugging the red one started with, as Joseph asked.
 
 A test that compared two sound rates in real time failed whenever the computer
 was busy. It now counts the chugs themselves.
+
+## 2026-12-24 — tile questions, a wider title, and the snout in the wall
+**The stray tiles** above the drivers and vehicles were the stegosaurus's snout: head up, it
+reached 1.5 m through the wall of tiles, and showed whenever the camera moved. Hiding the
+level as soon as the wall was whole fixed the later screens but not the dive from the
+title, where the wall is still going up around the snout. Working out when everything in
+sight was covered only shortened it. What cured it was standing the wall closer (4.2 m
+past the start line, not 6), in front of the nose. Past about 4.4 m it comes back; the flow
+test now watches for that on every frame.
+
+**The title** now shows the whole stegosaurus, at the cost of a smaller head: any further
+back and it stops reading as a face. The camera drifts, so it has to fit at both ends of the
+drift, not just where it starts. The letters on the questions aren't there at all during
+a race, so nothing sways unseen on the phone.

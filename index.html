@@ -68,16 +68,21 @@
        whole screen is the button */
     #title { position: fixed; inset: 0; width: 100%; height: 100%; border: none; padding: 0; margin: 0; background: transparent; cursor: pointer;
              font: inherit; }
-    #name { --s: min(14.6vw, 10.4vh); position: absolute; left: 0; right: 0; top: calc(5.5vh + env(safe-area-inset-top));
-            display: grid; gap: calc(var(--s) * .1); }
-    #name span { display: flex; justify-content: center; gap: calc(var(--s) * .05); }
-    #name i { width: var(--s); height: var(--s); box-sizing: border-box; border-radius: calc(var(--s) * .13); display: grid; place-items: center;
+    #name { --s: min(11.4vw, 10.4vh); --wait: .1s; position: absolute; left: 0; right: 0; top: calc(5.5vh + env(safe-area-inset-top));
+            display: grid; }
+    /* words in magnet tiles, one letter each: the title, and the question at the top of each
+       screen (main.js, tileWords). --s: how big a tile is; --wait: how long before they drop in */
+    .tiles { gap: calc(var(--s) * .1); }
+    .tiles span { display: flex; justify-content: center; gap: calc(var(--s) * .05); }
+    .tiles u { width: calc(var(--s) * .3); } /* (between two words) */
+    .tiles i { width: var(--s); height: var(--s); box-sizing: border-box; border-radius: calc(var(--s) * .13); display: grid; place-items: center;
               font-style: normal; font-weight: 900; font-size: calc(var(--s) * .74); line-height: 1; color: #fff;
               text-shadow: 0 calc(var(--s) * .035) 0 rgba(0,0,0,.28);
               background: linear-gradient(135deg, rgba(255,255,255,.42), rgba(255,255,255,0) 46%) var(--c); border: calc(var(--s) * .065) solid rgba(255,255,255,.94);
               box-shadow: 0 calc(var(--s) * .07) calc(var(--s) * .26) rgba(0,0,0,.5), inset 0 0 calc(var(--s) * .16) rgba(0,0,0,.22);
               animation: drop .7s cubic-bezier(.3,1.5,.5,1) both, sway 3.2s ease-in-out infinite alternate;
-              animation-delay: calc(.1s + var(--n) * .045s), calc(var(--n) * -.77s); } /* (--n: which letter it is; main.js writes them) */
+              animation-delay: calc(var(--wait) + var(--n) * .045s), calc(var(--n) * -.77s); } /* (--n: which letter it is; main.js writes them) */
+    .tiles i.slim { width: calc(var(--s) * .5); } /* (an apostrophe) */
     @keyframes drop { from { translate: 0 -60vh; } to { translate: 0 0; } }
     @keyframes sway { from { transform: rotate(calc(var(--r) * .4)); } to { transform: rotate(var(--r)) translateY(6%); } }
     #play { position: absolute; left: 50%; bottom: calc(8vh + env(safe-area-inset-bottom)); width: min(34vw, 30vh); aspect-ratio: 1; margin-left: calc(min(34vw, 30vh) / -2);
@@ -88,9 +93,9 @@
 
     /* pick a driver, pick a vehicle: the whole screen is one button, and the nearest one is picked */
     #zone { position: fixed; inset: 0; width: 100%; height: 100%; border: none; padding: 0; margin: 0; background: transparent; cursor: pointer; }
-    #ask { position: fixed; left: 0; right: 0; top: calc(6vh + env(safe-area-inset-top)); text-align: center; pointer-events: none; color: #fff; font-weight: 900;
-           font-size: clamp(26px, min(9vw, 11vh), 56px); line-height: 1.1; text-shadow: 0 3px 0 rgba(0,0,0,.35), 0 0 24px rgba(0,0,0,.6); opacity: 0; }
-    #ask.show { opacity: 1; transition: opacity .3s .35s; } /* (once the last banner has gone) */
+    #ask { --s: min(10.4vw, 7.6vh); --wait: .35s; /* (once the last banner has gone) */
+           position: fixed; left: 0; right: 0; top: calc(5.5vh + env(safe-area-inset-top)); justify-content: center; pointer-events: none; display: none; }
+    #ask.show { display: grid; } /* (not there at all otherwise, so nothing sways unseen during a race) */
 
     /* "You selected RED TRAIN": flashes up when he picks; taps go straight
        through it to what's underneath, so he can still change his mind */
@@ -138,6 +143,8 @@
     #again svg, #restart svg { width: 60%; height: 60%; }
     @media (orientation: landscape) {
       #name { --s: min(7.7vw, 16vh); right: 46%; top: 7vh; }
+      #ask { --s: min(4.6vw, 10.5vh, 66px); }
+      #ask.show { display: flex; gap: calc(var(--s) * .4); } /* all in one row */
       #play { left: 27%; bottom: 7vh; width: min(20vw, 27vh); margin-left: calc(min(20vw, 27vh) / -2); }
       /* two buttons in each corner, the party between them */
       #menu { justify-content: flex-start; padding: 0 calc(3vw + env(safe-area-inset-right)) 0 calc(3vw + env(safe-area-inset-left)); }
@@ -145,6 +152,8 @@
       #levels { gap: 3vw; top: calc(22vh + env(safe-area-inset-top)); }
       .card { --w: min(27vw, 41vh); }
     }
+    /* a phone lying down (not a computer): a smaller title */
+    @media (orientation: landscape) and (max-height: 500px) { #name { --s: min(6vw, 12.6vh); } }
     #restart { position: fixed; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right));
                width: 44px; height: 44px; opacity: .8; }
     #debug { position: fixed; bottom: calc(70px + env(safe-area-inset-bottom)); left: 12px; display: none;
@@ -156,9 +165,9 @@
   <div id="hint">tap tap tap to go! &nbsp;·&nbsp; tap a side to turn</div>
   <div id="light" aria-hidden="true"><div class="lamp red"><b></b></div><div class="lamp yellow"><b></b></div><div class="lamp green"><b></b></div></div>
   <div id="pips"><i></i><i></i><i></i></div>
-  <div id="ask"></div>
+  <div id="ask" class="tiles" role="img"></div>
   <button id="title" aria-label="Play">
-    <span id="name" aria-hidden="true"></span>
+    <span id="name" class="tiles" aria-hidden="true"></span>
     <span id="play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"><path d="M5 3.5v17l15-8.5z"/></svg></span>
   </button>
   <button id="zone" aria-label="Tap the one you want"></button>

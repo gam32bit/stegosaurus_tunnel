@@ -201,12 +201,12 @@ if (part(7)) {
   await page.addInitScript(() => {
     window.__clips = [];
     const S = AudioBufferSourceNode.prototype, start = S.start, stop = S.stop;
-    S.start = function (...a) { this.__c = { secs: +this.buffer.duration.toFixed(2), loop: this.loop, from: this.loopStart, to: this.loopEnd, stopped: false }; window.__clips.push(this.__c); return start.apply(this, a); };
+    S.start = function (...a) { this.__c = { name: [...(window.__game?.sfx.clips ?? [])].find(([, b]) => b === this.buffer)?.[0], secs: +this.buffer.duration.toFixed(2), loop: this.loop, from: this.loopStart, to: this.loopEnd, stopped: false }; window.__clips.push(this.__c); return start.apply(this, a); };
     S.stop = function (...a) { if (this.__c) this.__c.stopped = true; return stop.apply(this, a); };
   });
   const songs = () => page.evaluate(() => window.__clips.filter((c) => c.loop && c.secs > 15));
-  const crashes = () => page.evaluate(() => window.__clips.filter((c) => !c.loop && Math.abs(c.secs - 1.04) < 0.06).length);
-  const ready = () => page.waitForFunction(() => window.__game.sfx.clips.has('train-song') && window.__game.sfx.clips.has('crash'), null, { timeout: 15000 });
+  const count = (name) => page.evaluate((name) => window.__clips.filter((c) => c.name === name).length, name), crashes = () => count('crash'), booms = () => count('boom');
+  const ready = () => page.waitForFunction(() => ['train-song', 'crash', 'boom'].every((n) => window.__game.sfx.clips.has(n)), null, { timeout: 15000 });
   const adv = (sec) => page.evaluate((sec) => window.__game.advance(sec, { render: false }), sec);
   const drive = () => page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'finish' && n < 6000) { if (n++ % 9 === 0) g.tap(); g.advance(1 / 60, { render: false }); } g.advance(3, { render: false }); });
   const skipIntro = () => page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'ready' && n++ < 3000) { g.tap(); g.advance(1 / 60, { render: false }); } });
@@ -219,7 +219,7 @@ if (part(7)) {
   await toLevel();
   await skipIntro(); // (tapping all the way through the intro and the countdown)
   check('still no song after the intro and the countdown, however much he taps', (await songs()).length === 0);
-  check('one crash so far: the wall of tiles breaking when he picked the level', (await crashes()) === 1, `${await crashes()}`);
+  check('one boom so far, the wall of tiles breaking when he picked the level, and no crash', (await booms()) === 1 && (await crashes()) === 0, `${await booms()} and ${await crashes()}`);
   await page.evaluate(() => window.__game.tap());
   const s1 = await songs();
   check('the song starts with his first tap after green, looping one exact round of the tune', s1.length === 1 && Math.abs(s1[0].to - s1[0].from - 19.017143) < 1e-6 && s1[0].to < s1[0].secs, JSON.stringify(s1));
@@ -229,7 +229,7 @@ if (part(7)) {
   await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'finish' && n++ < 600) g.advance(1 / 60, { render: false }); });
   check('…and stops the moment he crosses it', (await songs())[0].stopped && (await page.evaluate(() => window.__game.rider.speed)) > 5);
   await adv(3);
-  check('each of the three walls plays the crash', (await crashes()) === 4, `${await crashes() - 1} crashes on the way`);
+  check('each of the three walls plays the crash', (await crashes()) === 3 && (await booms()) === 1, `${await crashes()} crashes on the way`);
   await page.evaluate(() => window.__game.rideAgain());
   await adv(3);
   await skipIntro();
@@ -243,7 +243,9 @@ if (part(7)) {
   await toLevel();
   await skipIntro();
   await drive();
-  check('the car rides without it (and still crashes through its walls)', (await songs()).length === 2 && (await crashes()) === 8, `${await crashes()} crashes in all, two of them the wall of tiles as he picks the level`);
+  check('the car rides without it (and still crashes through its walls)', (await songs()).length === 2 && (await crashes()) === 6 && (await booms()) === 2, `${await crashes()} crashes in all, and ${await booms()} booms, one each time he picked the level`);
+  await page.evaluate(() => { const s = window.__game.sfx, b = s.clips.get('boom'); s.clips.delete('boom'); s.boom(); s.clips.set('boom', b); });
+  check('if the boom were ever missing, the crash would play', (await crashes()) === 7 && (await booms()) === 2);
   check('no sound file is missing', missing.length === 0, missing.join(', '));
   await ctx.close();
 }
@@ -262,15 +264,15 @@ if (part(8)) {
     };
     S.stop = function (...a) { if (this.__n) this.__n.stopped = true; return stop.apply(this, a); };
   });
-  const said = (skip = 0) => page.evaluate((skip) => window.__said.filter((c) => c.name !== 'crash').slice(skip), skip); // (all but the crashes: part 7 counts those)
+  const said = (skip = 0) => page.evaluate((skip) => window.__said.filter((c) => c.name !== 'crash' && c.name !== 'boom').slice(skip), skip); // (all but the walls: part 7 counts those)
   const names = async (skip) => (await said(skip)).map((c) => c.name).join(', ');
   await page.goto('http://localhost:5199/?freeze');
   await page.waitForFunction(() => window.__game);
   await page.evaluate(() => { window.__game.advance(0.2); window.__game.start(); });
-  const nine = ['baby-end', 'baby-start', 'boy-end', 'boy-start', 'crash', 'guy-end', 'guy-start', 'train-song', 'yellow-song'];
-  await page.waitForFunction((nine) => nine.every((n) => window.__game.sfx.clips.has(n)), nine, { timeout: 15000 }).catch(() => {});
+  const ten = ['baby-end', 'baby-start', 'boom', 'boy-end', 'boy-start', 'crash', 'guy-end', 'guy-start', 'train-song', 'yellow-song'];
+  await page.waitForFunction((ten) => ten.every((n) => window.__game.sfx.clips.has(n)), ten, { timeout: 15000 }).catch(() => {});
   const have = await page.evaluate(() => [...window.__game.sfx.clips.keys()].sort().join(', '));
-  check('all nine of the first recordings load', nine.every((n) => have.split(', ').includes(n)), have); // (the dog's and the animals': part 10)
+  check('all ten of the first recordings load', ten.every((n) => have.split(', ').includes(n)), have); // (the dog's and the animals': part 10)
   await page.evaluate(() => window.__game.advance(2.2));
   await page.evaluate(() => { window.__game.chooseWho('guy'); window.__game.advance(0.3); });
   check('picking Guy plays Guy\'s line', (await names()) === 'guy-start', await names());
@@ -363,12 +365,12 @@ if (part(10)) {
   await page.addInitScript(() => {
     window.__said = [];
     const S = AudioBufferSourceNode.prototype, start = S.start;
-    S.start = function (...a) { const name = [...(window.__game?.sfx.clips ?? [])].find(([, b]) => b === this.buffer)?.[0]; if (name && name !== 'crash') window.__said.push({ name, rate: +this.playbackRate.value.toFixed(3) }); return start.apply(this, a); };
+    S.start = function (...a) { const name = [...(window.__game?.sfx.clips ?? [])].find(([, b]) => b === this.buffer)?.[0]; if (name && name !== 'crash' && name !== 'boom') window.__said.push({ name, rate: +this.playbackRate.value.toFixed(3) }); return start.apply(this, a); };
   });
   await page.goto('http://localhost:5199/?freeze');
   await page.waitForFunction(() => window.__game);
   await page.evaluate(() => { const g = window.__game; g.sfx.unlock(); g.toWho(); g.advance(1); });
-  const ALL = ['dog-start-1', 'dog-end-1', 'rooster-1', 'hen-1', 'cow-1', 'pig-1', 'horse-1', 'statue-1'];
+  const ALL = ['dog-start-1', 'dog-end-1', 'rooster-1', 'hen-1', 'cow-1', 'pig-1', 'horse-1', 'statue-1', 'farmer-1'];
   await page.waitForFunction((all) => all.every((n) => window.__game.sfx.clips.has(n)), ALL, { timeout: 15000 }).catch(() => {});
   const missing = await page.evaluate((all) => all.filter((n) => !window.__game.sfx.clips.has(n)), ALL);
   check("the dog's and the animals' recordings all load", missing.length === 0, missing.length ? `missing: ${missing}` : `${ALL.length} of them`);
@@ -385,10 +387,10 @@ if (part(10)) {
   const names = (list) => [...new Set(list.map((x) => x.name))].sort().join(', ');
   check('picking the dog plays his line', names(await hear("g.chooseWho('dog')", "g.state === 'pick'")) === 'dog-start-1');
   let h = await hear("g.setOffIn('car', 'barn')", "g.state === 'intro' && g.intro.t > g.intro.plan.T.roar0 + 1");
-  check('the barn: the rooster on the roof has the barn chicken, once, and the rest their own', names(h) === 'cow-1, hen-1, horse-1, pig-1, rooster-1' && h.filter((x) => x.name === 'rooster-1').length === 1, names(h));
+  check('the barn: the rooster on the roof has the barn chicken, once, and the rest their own', names(h) === 'cow-1, farmer-1, hen-1, horse-1, pig-1, rooster-1' && h.filter((x) => x.name === 'rooster-1').length === 1, names(h));
   await hear('', "g.state === 'ready'");
   h = await hear('', "g.state === 'finish'", 9);
-  check('…on the ride: chickens, pigs, cows, and the horse, as he passes each', h.map((x) => x.name).join() === 'hen-1,hen-1,pig-1,pig-1,cow-1,cow-1,horse-1', h.map((x) => x.name).join());
+  check('…on the ride: chickens, pigs, cows, and the horse, as he passes each, and the farmer waiting outside', h.map((x) => x.name).join() === 'hen-1,hen-1,pig-1,pig-1,cow-1,cow-1,horse-1,farmer-1', h.map((x) => x.name).join());
   h = await hear('', "document.getElementById('menu').classList.contains('show')");
   check('…and at the finish the rooster crows, then the dog says his line', h.some((x) => x.name === 'rooster-1') && h.filter((x) => x.name === 'dog-end-1').length === 1, names(h));
   h = await hear("g.toPick(); g.advance(0.7); g.setOffIn('car', 'oval')", "g.state === 'intro' && g.intro.t > g.intro.plan.T.roar0 + 1");

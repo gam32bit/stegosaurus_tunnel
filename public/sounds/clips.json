@@ -18,7 +18,9 @@
   "statue": [
     "statue-1"
   ],
-  "farmer": [],
+  "farmer": [
+    "farmer-1"
+  ],
   "rooster": [
     "rooster-1"
   ],

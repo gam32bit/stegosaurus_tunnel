@@ -25,7 +25,12 @@ export const CFG = {
   steerHold: 0.7,           // seconds he stays over there after the finger lifts, so the next tap
                             // carries on from there…
   steerReturn: 0.6,         // …and then how quickly he drifts back to the middle
-  laneResponse: 6,          // higher = snappier weave
+  steerLean: 0,             // how far he tips over toward the side he's steering to (0 = stays upright; it
+                            // was 0.12, which with the longer slides looked like he was turning)
+  // He always faces straight down the road: steering slides him across it.
+  laneResponse: 4,          // higher = he gets where he's going sooner, and stops there more sharply
+  laneAccel: 30,            // how quickly a slide gathers speed, and changes direction (lower = softer; keep
+                            // it at least laneResponse × laneSpeed, or he slides too far)
   laneSpeed: 7,             // the fastest he can slide sideways (m/s), so crossing a wide road
                             // is a swoop, not a jump…
   laneSlip: 0.5,            // …and never more than this share of his speed forward, so at a
@@ -209,7 +214,7 @@ export const CFG = {
     // the camera, where it differs from cam below. The bends are the tightest there are,
     // so it stays closer behind him, and he's never off the side of the screen; and it
     // can see further
-    cam: { lookAhead: 3.4, turnSwing: 0.3, follow: 0.92, lookAcross: 0.92, followDamp: 20, fogStart: 150, fogEnd: 700 },
+    cam: { lookAhead: 3.4, turnSwing: 0.3, follow: 0.92, followDamp: 20, fogStart: 150, fogEnd: 700 },
   },
 
   // ---- the race track: once round a big ellipse, against four toy horses (track.js
@@ -265,11 +270,11 @@ export const CFG = {
 
   // ---- chase camera, kept INSIDE the tunnel
   // follow: how much of his weave the camera goes along with (0 = stays in the middle, 1 =
-  // right behind him), and lookAcross: how much of it the spot it looks at does. (A phone
-  // held upright only sees 1.7 m either side of the middle, so these have to be high: the
+  // right behind him). It slides across with him, always looking straight ahead. (A phone
+  // held upright only sees 1.7 m either side of the middle, so this has to be high: the
   // smoke test checks he never weaves off the side of the screen.) followDamp: how quickly
   // it goes along (higher = quicker)
-  cam: { dist: 4.9, height: 1.55, lookAhead: 4.5, lookUp: 0.6, follow: 0.85, lookAcross: 0.9, followDamp: 14,
+  cam: { dist: 4.9, height: 1.55, lookAhead: 4.5, lookUp: 0.6, follow: 0.9, followDamp: 16,
     fovPortrait: 72, fovLandscape: 60, damp: 6,
     // In the tight coil of the tail, the view swings toward the outside of
     // the turn so it looks down the middle of the tunnel, not into the inner
@@ -344,7 +349,7 @@ export const CFG = {
   sound: {
     tapLength: 1.0,         // seconds one tap's sound lasts: the car's rev, the train's big chuff
     songVolume: 0.4,        // how loud the red toy train's song plays from the train's first tap to the finish line (0 = off, 1 = as loud as a voice)
-    crashVolume: 0.9,       // how loud the crash is when a wall bursts
+    crashVolume: 0.9,       // how loud the crash is when a wall bursts, and the boom that shows the level
   },
 
   // ---- the drivers
@@ -360,13 +365,22 @@ export const CFG = {
   },
 
   // ---- the screens before a race: title → driver → vehicle → level
+  // the title: where the camera stands to see the stegosaurus, on a phone held upright and on
+  // a phone lying down (or a computer). back = how far off (m; bigger = more zoomed out, more of
+  // its body), up = how high, aim = how high it looks (bigger = the stegosaurus sits lower on
+  // the screen), right = how far to the right of the middle its head is (− = to the left)
+  title: {
+    upright: { back: 106, up: 30, aim: 17, right: -9 },
+    sideways: { back: 100, up: 27, aim: 11, right: 19 }, // (the letters are on the left)
+  },
   screens: {
     lamps: 0.3,             // how bright the headlamps are on the vehicles' screen (1 = as on the ride)
     fly: 1.7,               // seconds for the camera to come down from the title to the drivers
     glide: 1.1,             // …and to move on from one screen to the next
     settle: 0.6,            // taps on a screen that has only just appeared are ignored for this long,
                             // so a flurry of taps can't race through them all
-    wall: 6,                // the wall of magnet tiles behind them stands this far past the start line (m)…
+    wall: 4.2,              // the wall of magnet tiles behind them stands this far past the start line (m;
+                            // over 4.4, and the stegosaurus's snout pokes through it)…
     wallDim: 0.62,          // …and this bright (1 = as bright as the creatures; lower = the characters stand out more)
   },
   who: {

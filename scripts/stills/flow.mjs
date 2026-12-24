@@ -62,6 +62,25 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
     return [0.05, d.height].map((y) => { d.group.localToWorld(v.set(0, y, 0)).project(g.camera); return [Math.round((v.x + 1) / 2 * innerWidth), Math.round((1 - v.y) / 2 * innerHeight)]; });
   });
 
+  // from here on, on every frame of the pick screens, moving or still: is any of the level drawn
+  // though the wall is up (the stegosaurus's snout reaches through it)? does the wall fill the screen?
+  // And while the wall's going up, with the level still there: does the stegosaurus stay behind it?
+  await page.evaluate(() => { const g = window.__game, T = g.THREE, step = g.stage.update.bind(g.stage); g.poked = 0; g.spare = Infinity; g.behind = Infinity;
+    const v = new T.Vector3(), m = new T.Matrix4(), inv = g.wall.root.matrixWorld.clone().invert(), wall = g.wall.update.bind(g.wall);
+    g.wall.update = (dt) => { wall(dt); if (g.wall.mode === 'build' && g.wall.t) for (const { mesh } of g.stego.sets) for (let i = 0, p = mesh.geometry.attributes.position; i < mesh.count; i++) { mesh.getMatrixAt(i, m); m.premultiply(mesh.matrixWorld).premultiply(inv); for (let j = 0; j < p.count; j++) g.behind = Math.min(g.behind, v.fromBufferAttribute(p, j).applyMatrix4(m).z); } };
+    g.stage.update = (dt) => { step(dt); if (dt && g.wall.up) { if (Object.values(g.levels).some((l) => l.group.visible)) g.poked++; g.spare = Math.min(g.spare, g.wall.fills(g.camera)); } }; });
+  // the question in tiles, once they've dropped in: all of it on the screen, and clear of what's under it (y, pixels)
+  const asks = async (words, under) => {
+    const r = await page.evaluate(() => {
+      for (const a of document.getAnimations()) if (['drop', 'cardin'].includes(a.animationName)) a.finish();
+      const all = [...document.querySelectorAll('#ask.show i')], b = all.map((el) => el.getBoundingClientRect());
+      const cards = [...document.querySelectorAll('.card')].map((el) => el.getBoundingClientRect().top).filter(Boolean);
+      return { text: all.map((el) => el.textContent).join(''), x0: Math.min(...b.map((q) => q.left)), x1: Math.max(...b.map((q) => q.right)), y0: Math.min(...b.map((q) => q.top)), y1: Math.max(...b.map((q) => q.bottom)), cards: Math.min(...cards) };
+    });
+    const low = under ?? r.cards;
+    check(`it asks ${words} in tiles, all on the screen and clear of what's under it`, r.text === words && r.x0 >= 0 && r.x1 <= width && r.y0 >= 0 && r.y1 <= low, `${r.x0.toFixed(0)}–${r.x1.toFixed(0)} × ${r.y0.toFixed(0)}–${r.y1.toFixed(0)}, above ${low.toFixed(0)}`);
+  };
+
   // ---- every vehicle fits: with each driver aboard, nothing sticks out further
   // than the outline that decides how far it may weave in the tunnel
   const tight = await page.evaluate(() => {
@@ -98,6 +117,10 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   await adv(1.2);
   check('it opens on the title', (await state()) === 'title');
   await shot('01-title');
+  // the camera drifts from side to side: at the far end of it (7.1 s in) the tail is nearest the edge
+  await page.evaluate(() => { const g = window.__game; g.advance(7.14 - g.t); });
+  const whole = await page.evaluate(() => { const g = window.__game, v = new g.THREE.Vector3(), p = g.stego.outline.map((q) => { v.copy(q).project(g.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); return [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map(Math.round); });
+  check('the whole stegosaurus is in view behind the title, nose to tail', whole[0] >= 0 && whole[1] <= width && whole[2] >= 0 && whole[3] <= height, whole.join(', '));
   await page.mouse.click(width * 0.2, height * 0.5); // anywhere at all
   check('a tap anywhere starts', (await state()) === 'who');
   await page.mouse.click(width * 0.5, height * 0.6); // a second tap straight after
@@ -116,6 +139,7 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   // ---- the drivers
   let b = await boxes('who');
   check('all four drivers are on the screen', Object.keys(b).length === 4 && onScreen(b), spread(b));
+  await asks('WHO’SDRIVING?', Math.min(...Object.values(b).map((r) => r.y0)));
   for (const n of ['dog', 'guy', 'baby', 'boy']) {
     await page.mouse.move(b[n].x, b[n].y);
     const up = await hops(1), still = await hops(2);
@@ -133,6 +157,7 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   // ---- the vehicles
   b = await boxes('vehicles');
   check('all four vehicles are on the screen', onScreen(b), spread(b));
+  await asks('PICKYOURRIDE!', Math.min(...Object.values(b).map((r) => r.y0)));
   check('the chosen driver stands among them', (await where()).who === 'boy' && (await where()).seen);
   await wallUp('vehicles');
   await page.mouse.move(width / 2, 4); await page.evaluate(() => { window.__game.hops.length = 0; }); await hops(5);
@@ -152,6 +177,11 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   await until("g.state === 'level'");
   await adv(0.7); await shot('09-level');
   await wallUp('level cards');
+  await asks('WHERETO?');
+  const behind = await page.evaluate(() => +window.__game.behind.toFixed(2));
+  check('…nor while the wall is going up: the stegosaurus stays behind it', behind > 0 && behind < 5, `${behind} m to spare`);
+  const thru = await page.evaluate(() => [window.__game.poked, +window.__game.spare.toFixed(1)]);
+  check('nothing pokes through the wall, nor shows past its edges, while the camera moves from screen to screen', thru[0] === 0 && thru[1] > 0, `${thru[0]} frames; ${thru[1]} m to spare`);
   // ---- the levels
   await page.click('.card[data-level="stego"]');
   check('the stegosaurus card starts the intro', (await state()) === 'intro');

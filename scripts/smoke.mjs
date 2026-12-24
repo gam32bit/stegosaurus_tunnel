@@ -249,7 +249,7 @@ const headClear = (() => {
       const back = c.dist + boost * CFG.boost.pullBack;
       const [leanCam, leanLook] = bendLean(track.curvature(s), back + c.lookAhead, c); // as the camera does
       track.toWorld(s - back, -lane * c.follow + leanCam, v.camH + boost * 0.12, cam);
-      for (const [ts, tl, ty] of [[s, -lane, 0.6], [s + c.lookAhead, -lane * c.lookAcross + leanLook, v.camLook]]) {
+      for (const [ts, tl, ty] of [[s, -lane, 0.6], [s + c.lookAhead, -lane * c.follow + leanLook, v.camLook]]) {
         track.toWorld(ts, tl, ty, tgt);
         for (let f = 0; f < 0.95; f += 0.1) { // f = 0 is the camera itself
           q.lerpVectors(cam, tgt, f);

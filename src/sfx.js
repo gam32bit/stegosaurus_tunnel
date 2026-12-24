@@ -25,7 +25,9 @@ export const CLIP_GAIN = 0.9;
 
 // More recordings, always there (each has a stand-in, or is simply left out,
 // if its file is missing):
-//   crash         vroom's garbage-can crash, for bursting through a wall
+//   crash         from vroom, for bursting through a wall on the ride
+//   boom          for the wall that breaks to show the level he picked (made by
+//                 `npm run sounds` from references/; the crash plays if it's missing)
 //   train-song    the red toy train's own song, and
 //   yellow-song   the yellow one's: two toots, then its tune. Both are cut into
 //                 endless loops by scripts/song.py. Each starts playing at 0
@@ -34,7 +36,7 @@ export const CLIP_GAIN = 0.9;
 //   <driver>-start, <driver>-end   what each driver says when he's picked, and
 //                 at the finish (made by `npm run sounds` from references/). The
 //                 dog's are clip groups, above; until he has some, he barks
-const CRASH = 'crash';
+const CRASH = 'crash', BOOM = 'boom';
 export const SONGS = {
   train: { name: 'train-song', from: 0.2, loopStart: 0.2, loopEnd: 0.2 + 19.017143 },
   yellow: { name: 'yellow-song', from: 0, loopStart: 0.79, loopEnd: 0.79 + 16 * 0.37125, toots: 0.72 },
@@ -92,6 +94,7 @@ export class Sfx {
         .then((buf) => this.clips.set(name, buf))
         .catch(() => {}); // a missing clip just means the stand-in plays
     fetchClip(CRASH);
+    fetchClip(BOOM);
     for (const [toy, song] of Object.entries(SONGS)) // (it may have been asked for before it arrived)
       fetchClip(song.name).then(() => { if (this.songWanted === toy) this.songOn(toy); });
     // a driver's line that was asked for just before its recording arrived is said now
@@ -579,11 +582,14 @@ export class Sfx {
     });
   }
 
-  // bursting through a wall: vroom's crash. (It isn't a voice, so it never
-  // makes the cheer that follows wait its turn.)
-  crash() {
+  // bursting through a wall. (It doesn't take turns with the voices, so it never
+  // makes the cheer that follows wait.)
+  crash() { this._smash(this.clips.get(CRASH)); }
+  // the wall that breaks to show the level he picked
+  boom() { this._smash(this.clips.get(BOOM) ?? this.clips.get(CRASH)); }
+
+  _smash(buf) {
     if (!this._ensure()) return;
-    const buf = this.clips.get(CRASH);
     if (!buf) { this.clatter(); return; }
     const src = this.ctx.createBufferSource();
     src.buffer = buf;

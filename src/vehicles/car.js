@@ -205,7 +205,7 @@ export function makeCar(cfg) {
       bounce += bounceV * dt;
       body.position.y = Math.max(-0.03, bounce * 0.06);
       body.rotation.x = -bounce * 0.05;
-      lean += (steer * 0.12 - lean) * Math.min(1, dt * 6);
+      lean += (steer * cfg.steerLean - lean) * Math.min(1, dt * 6);
       body.rotation.z = -lean;
       // siren: red, red, blue, blue — twice as fast while boosting, faster
       // still while showing off on the pick screen

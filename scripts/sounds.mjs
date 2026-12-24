@@ -26,7 +26,8 @@
 // The drivers' lines and the farm's animals (VIDEOS, below) are cut from the phone
 // videos in references/ in the same way, one clip from each. A driver has one for when
 // he's picked (<name>-start.mp3) and one for when he's jumped out at the finish
-// (<name>-end.mp3). Only the sound is kept.
+// (<name>-end.mp3). boom.mp3 is for the wall that breaks to show the level he picked.
+// Only the sound is kept.
 //
 //   node scripts/sounds.mjs [recordings-dir] [sounds-dir]   (defaults: recordings public/sounds)
 import { spawnSync } from 'node:child_process';
@@ -42,7 +43,8 @@ const VIDEOS = { // clip: the video in references/ it's cut from
   'boy-start': 'baby_dylan_start.mp4', 'boy-end': 'baby_dylan_finish.mp4',
   'dog-start-1': 'dog_start.mp4', 'dog-end-1': 'dog_end.mp4',
   'rooster-1': 'barn_chicken.mp4', 'hen-1': 'chickens.mp4', 'cow-1': 'cows.mp4', 'pig-1': 'pigs.mp4',
-  'horse-1': 'horses.mp4', 'statue-1': 'horse_race.mp4',
+  'horse-1': 'horses.mp4', 'statue-1': 'horse_race.mp4', 'farmer-1': 'farmer.mp4',
+  boom: 'boom.mp4', // (the wall of tiles breaking to show the level)
 };
 const TARGET_MEAN = -20;  // dB, vroom's level
 const LIMIT = 0.9;        // the loudest peak allowed after leveling (of full scale)

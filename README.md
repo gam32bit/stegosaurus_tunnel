@@ -55,7 +55,8 @@ Behind each level is a simple painted scene: a jungle with volcanoes at sundown,
 fields, and the Kentucky Derby's grandstand. The colors are `scenery` in
 `src/config.js`; the shapes are in `src/scenery.js`. How far he can weave to each side
 is each level's `weave`, also in `src/config.js`; how easily taps take him there is
-`steerReach`, `steerTapNudge` and `steerHold`.
+`steerReach`, `steerTapNudge` and `steerHold`. He always faces straight down the road
+and slides across it; `laneAccel` and `laneResponse` say how softly.
 
 All the feel numbers (speed, taps, boost, steering, camera, sounds, the intro's
 timings) are in `src/config.js`, with a plain-language comment on each.
@@ -74,13 +75,17 @@ command from the phone videos in `references/` named at the top of `scripts/soun
 The rooster on the barn's roof, the hens, pigs, cows and horse inside it, and the big
 tile horse at the race track (`statue`) each have their own; the four horses he races
 use the barn horse's, each at its own pitch (`pitch`, in `oval.horses` in
-`src/config.js`). The farmer has none yet, so he whistles.
+`src/config.js`). The farmer has his own line too: in the intro, as you come out of the
+doors, and at the party.
 
 They have folders too, for more: `recordings/cow/`, `pig/`, `hen/`, `horse/`, `statue/`,
 `farmer/`, `rooster/`, `dog-start/` and `dog-end/`. One with several clips picks a
 different one each time.
 
-Three more sounds are always there: `crash.mp3` (bursting through a wall), and
+`boom.mp3` (from `references/boom.mp4`, cut by the same command) plays when the wall of
+tiles breaks to show the level you picked.
+
+Three more sounds are always there: `crash.mp3` (bursting through a wall on the ride), and
 `train-song.mp3` and `yellow-song.mp3` (the red and yellow trains' tunes during a
 race; the blue train just chugs). To cut a tune again from a phone video of the
 toy, run `python3 scripts/song.py red <video>` or `… yellow <video>` (needs ffmpeg,

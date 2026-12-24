@@ -31,7 +31,7 @@ export function steamEngine({ cfg, scene, group, body, wheels, radius, stack }) 
       bounce += bounceV * dt;
       body.position.y = Math.max(-0.03, bounce * 0.05);
       body.rotation.x = -bounce * 0.04;
-      lean += (steer * 0.1 - lean) * Math.min(1, dt * 6);
+      lean += (steer * cfg.steerLean - lean) * Math.min(1, dt * 6);
       body.rotation.z = -lean;
 
       // steam: a steady chuff-chuff that quickens with speed, plus a puff per tap

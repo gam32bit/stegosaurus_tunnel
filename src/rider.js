@@ -100,12 +100,15 @@ export class Rider {
 
     const prev = this.lane;
     // (past the finish he comes back to the middle as he rolls to a stop: the party's there)
-    const want = this.finished ? 0 : THREE.MathUtils.clamp(this.steer, -1, 1) * this.maxLane;
-    const most = Math.min(cfg.laneSpeed, cfg.laneSlip * this.speed) * dt;
-    this.lane += THREE.MathUtils.clamp((want - this.lane) * Math.min(1, dt * cfg.laneResponse), -most, most);
-    this.lane = THREE.MathUtils.clamp(this.lane, -this.maxLane, this.maxLane);
-    // (he can't go through a horse. It only ever stops him going further, never shoves him)
-    if (this.room) this.lane = THREE.MathUtils.clamp(this.lane, Math.min(prev, this.room[0]), Math.max(prev, this.room[1]));
+    let want = this.finished ? 0 : THREE.MathUtils.clamp(this.steer, -1, 1) * this.maxLane;
+    // (he can't go through a horse: he goes no further than the room it leaves him, easing to a
+    // stop there. It never shoves him back, and it's quick enough to get clear while he stops)
+    if (this.room) want = THREE.MathUtils.clamp(want, Math.min(prev, this.room[0]), Math.max(prev, this.room[1]));
+    // He slides like a drawer: gathers speed sideways, and eases to a stop where he's going
+    const most = Math.min(cfg.laneSpeed, cfg.laneSlip * this.speed), push = cfg.laneAccel * dt;
+    const v = THREE.MathUtils.clamp((want - prev) * cfg.laneResponse, -most, most);
+    this.laneVel = THREE.MathUtils.clamp(this.laneVel + THREE.MathUtils.clamp(v - this.laneVel, -push, push), -most, most);
+    this.lane = THREE.MathUtils.clamp(prev + this.laneVel * dt, -this.maxLane, this.maxLane);
     this.laneVel = dt > 0 ? (this.lane - prev) / dt : 0;
     this._pose();
   }
@@ -113,8 +116,8 @@ export class Rider {
   _pose() {
     // the track's local x is LEFT, lane is RIGHT
     this.track.toWorld(this.s, -this.lane, 0, this.pos);
-    // nose turns a little into the weave
-    this.yaw = this.track.heading(this.s) - Math.atan2(this.laneVel, Math.max(this.speed, 3)) * 0.9;
+    // his nose always points the way the road goes: steering slides him across it, it never turns him
+    this.yaw = this.track.heading(this.s);
     this.pitch = this.track.pitch(this.s); // nose up the climbs, down the coil
   }
 }
