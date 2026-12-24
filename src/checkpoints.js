@@ -81,15 +81,16 @@ export function wallTiles({ T, N, H }) {
   return { tiles, lean, y0: 0.04 };
 }
 
-// a gate's small tiles, lining the inside of the A: up one wall, over the top,
-// down the other. (A creature's shape can bring its own gateTiles() and
+// a gate's small tiles, up one wall of the A, over the top, down the other. They
+// stand out through the walls and only just poke inside (POKE m), so he can drive
+// right along the wall without touching one. (A creature's shape can bring its own gateTiles() and
 // wallTiles(), if it isn't an A-frame: the barn's does.)
 export function gateTiles({ H, lean, halfWidthAt }) {
-  const per = 5, size = 0.66, tiles = [];
+  const per = 5, size = 0.66, POKE = 0.1, out = (size / 2 - POKE) / Math.sin(lean), tiles = [];
   for (const side of [1, -1])
     for (let j = 0; j < per; j++) {
       const y = 0.42 + j * ((H - 1.1) / (per - 1));
-      tiles.push({ x: side * (halfWidthAt(y) - 0.16), y, roll: side * (Math.PI / 2 - lean), size });
+      tiles.push({ x: side * (halfWidthAt(y) + out), y, roll: side * (Math.PI / 2 - lean), size });
     }
   tiles.push({ y: H - 0.55, roll: Math.PI / 4, size: size * 0.9 });
   return tiles;

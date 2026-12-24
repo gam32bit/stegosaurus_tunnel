@@ -30,6 +30,8 @@ function rng(seed) {
 }
 
 const DT = 1 / 60;
+// every batch of the stegosaurus's tiles, [its shape, the batch]: the see-through ones and the solid floor
+const allSets = (L) => [...Object.values(L.sets), ...Object.values(L.ground)].map((set) => [set.shape, set]);
 const track = stegoTrack(CFG);
 const shape = stegoShape(CFG);
 const m = track.marks;
@@ -91,8 +93,8 @@ check('marks in order', m.start < m.mouth && m.mouth < m.bodyEnd && m.bodyEnd < 
   const c0 = new THREE.Vector3(), c1 = new THREE.Vector3(), c2 = new THREE.Vector3();
   let bad = [], count = 0;
   const kinds = {};
-  for (const [name, set] of Object.entries(L.sets)) {
-    kinds[name] = set.tiles.length;
+  for (const [name, set] of allSets(L)) {
+    kinds[name] = (kinds[name] ?? 0) + set.tiles.length;
     for (const t of set.tiles) {
       count++;
       t.local.extractBasis(c0, c1, c2);
@@ -104,6 +106,7 @@ check('marks in order', m.start < m.mouth && m.mouth < m.bodyEnd && m.bodyEnd < 
   }
   check('every creature tile is a real tile at its real size', bad.length === 0,
     bad.length ? `${bad.length} wrong, e.g. ${bad.slice(0, 3).join('; ')}` : `${count} tiles: ${Object.entries(kinds).map(([k, v]) => `${v} ${k}`).join(', ')}`);
+  if (CFG.stego.size === 'bigger') check('no more tiles than the phone should manage', count <= 2300, `${count}, at most 2300 (1887 were tried on it, and ran well)`);
   let other = 0;
   L.root.traverse((o) => { if (o.isMesh) other++; });
   check('…and nothing in it is anything but tiles', other === 0, `${other} other shapes`);
@@ -121,6 +124,27 @@ check('marks in order', m.start < m.mouth && m.mouth < m.bodyEnd && m.bodyEnd < 
     }
   }
   console.log(`      widest sliver where the tunnel's tiles fan out round a bend: ${sliver.toFixed(2)} m (a tile is ${T} m)`);
+  // …but not in the floor, which he drives on: there's a tile under every bit of it (an
+  // extra row lies under each join that opens up)
+  const ground = [], W = new THREE.Matrix4(), tri = new THREE.Triangle(), q = new THREE.Vector3();
+  L.root.updateMatrixWorld(true);
+  for (const set of Object.values(L.ground)) for (const t of set.tiles) {
+    W.multiplyMatrices(t.node.matrixWorld, t.local);
+    const pts = SHAPES[set.shape].pts.map(([x, y]) => new THREE.Vector3(x, y, 0).applyMatrix4(W));
+    ground.push({ pts, mid: pts.reduce((a, b) => a.add(b), new THREE.Vector3()).divideScalar(pts.length) });
+  }
+  let holes = 0, n = 0, worst = 0, at = 0;
+  for (let s = m.mouth + 0.3; s < m.bodyEnd - 0.3; s += 0.7) {
+    const by = ground.filter((t) => t.mid.distanceTo(track.toWorld(s, 0, 0, P)) < shape.b + 5);
+    for (let lx = -5.8; lx <= 5.8; lx += 0.58) {
+      track.toWorld(s, lx, 0, P);
+      let d = Infinity;
+      for (const { pts } of by) for (let i = 1; i < pts.length - 1; i++) d = Math.min(d, tri.set(pts[0], pts[i], pts[i + 1]).closestPointToPoint(P, q).distanceTo(P));
+      n++; if (d > 0.15) holes++;
+      if (d > worst) { worst = d; at = s; }
+    }
+  }
+  check('the floor has no holes in it, from the mouth to the tail', worst < 0.35 && holes / n < 0.02, `${(100 * holes / n).toFixed(1)}% of it is seams, at most ${worst.toFixed(2)} m from a tile, at ${at.toFixed(0)} m`);
 }
 
 // ---- the creature never runs into itself -----------------------------------
@@ -167,7 +191,7 @@ let headTop = 0;
   L.root.updateMatrixWorld(true);
   const W = new THREE.Matrix4(), p = new THREE.Vector3();
   const under = (o) => { for (; o; o = o.parent) if (o === L.head) return true; return false; };
-  for (const [name, set] of Object.entries(L.sets))
+  for (const [name, set] of allSets(L))
     for (const t of set.tiles) {
       if (!under(t.node)) continue;
       W.multiplyMatrices(t.node.matrixWorld, t.local);
@@ -180,7 +204,7 @@ const headClear = (() => {
   const L = layoutStego(track, CFG);
   const under = (o) => { for (; o; o = o.parent) if (o === L.head) return true; return false; };
   const tiles = [];
-  for (const [name, set] of Object.entries(L.sets))
+  for (const [name, set] of allSets(L))
     for (const t of set.tiles) if (under(t.node)) tiles.push({ t, pts: SHAPES[name].pts });
   const W = new THREE.Matrix4(), tri = new THREE.Triangle(), q = new THREE.Vector3();
   const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
@@ -245,7 +269,7 @@ const headClear = (() => {
   const L = layoutStego(track, CFG), W = new THREE.Matrix4(), tri = new THREE.Triangle(), q = new THREE.Vector3(), p = new THREE.Vector3(), tiles = [];
   poseHead(L, RIDE_POSE);
   L.root.updateMatrixWorld(true);
-  for (const [name, set] of Object.entries(L.sets)) for (const t of set.tiles) {
+  for (const [name, set] of allSets(L)) for (const t of set.tiles) {
     W.multiplyMatrices(t.node.matrixWorld, t.local);
     const pts = SHAPES[name].pts.map(([x, y]) => new THREE.Vector3(x, y, 0).applyMatrix4(W)), mid = pts.reduce((a, b) => a.add(b), new THREE.Vector3()).divideScalar(pts.length);
     tiles.push({ name, pts, mid, r: Math.max(...pts.map((a) => a.distanceTo(mid))) });

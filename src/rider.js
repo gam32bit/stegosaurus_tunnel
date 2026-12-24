@@ -43,6 +43,7 @@ export class Rider {
     this.boostT = 0;        // seconds of full boost left
     this.boostK = 0;        // 0..1 how boosted right now (ramps in and out)
     this.finished = false;
+    this.room = null;       // [from, to]: the lanes open to him just now, if there's something beside him (race.js)
     this.onFinish = null;
     this._pose();
   }
@@ -103,6 +104,8 @@ export class Rider {
     const most = Math.min(cfg.laneSpeed, cfg.laneSlip * this.speed) * dt;
     this.lane += THREE.MathUtils.clamp((want - this.lane) * Math.min(1, dt * cfg.laneResponse), -most, most);
     this.lane = THREE.MathUtils.clamp(this.lane, -this.maxLane, this.maxLane);
+    // (he can't go through a horse. It only ever stops him going further, never shoves him)
+    if (this.room) this.lane = THREE.MathUtils.clamp(this.lane, Math.min(prev, this.room[0]), Math.max(prev, this.room[1]));
     this.laneVel = dt > 0 ? (this.lane - prev) / dt : 0;
     this._pose();
   }

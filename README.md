@@ -29,7 +29,7 @@ from the air (where from is `view`, in `levels` in `src/config.js`).
 The creature then comes alive (the camera circles it while it wags its tail, it
 roars, and it lowers its head to let him in; at the barn the animals call, the
 rooster on the roof crows, and the drawbridge comes down; at the race track the
-statue of a horse neighs, and the horses line up); a tap skips that. The driver walks
+statue of a horse rears up and neighs, and the horses line up); a tap skips that. The driver walks
 up and hops in, a street light counts 3, 2, 1, and from green on, every tap drives.
 At the finish the driver jumps out and dances, and four buttons offer the same
 ride again, or another driver, vehicle or level. Extras while `npm run dev` is
@@ -54,7 +54,8 @@ before the line. That's `oval.horses` in `src/config.js`.
 Behind each level is a simple painted scene: a jungle with volcanoes at sundown, farm
 fields, and the Kentucky Derby's grandstand. The colors are `scenery` in
 `src/config.js`; the shapes are in `src/scenery.js`. How far he can weave to each side
-is each level's `weave`, also in `src/config.js`.
+is each level's `weave`, also in `src/config.js`; how easily taps take him there is
+`steerReach`, `steerTapNudge` and `steerHold`.
 
 All the feel numbers (speed, taps, boost, steering, camera, sounds, the intro's
 timings) are in `src/config.js`, with a plain-language comment on each.

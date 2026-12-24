@@ -1,7 +1,9 @@
 // Toddler controls: every tap is a pedal push, and which side of the screen
 // you tap picks the lean — left side veers left, right side veers right,
-// harder toward the edges. Let go and the steering drifts back to center,
-// the same way speed coasts away between taps.
+// gently near the middle, and all the way over anywhere further out than
+// `steerReach`. Let go and it stays there a moment (so tapping on one side
+// takes him right to the edge of the road, and keeps him there), then drifts
+// back to center, the same way speed coasts away between taps.
 // Arrow keys / space work too, for grown-up desktop testing.
 export class Controls {
   constructor(el, cfg) {
@@ -13,6 +15,7 @@ export class Controls {
     this.onRelease = null; // a phone only allows sound to start when a finger LIFTS
     this._pointerId = null;
     this._target = 0; // where steer is headed while a finger is down
+    this._idle = 0;   // seconds since the last finger (or arrow key) lifted
     this._keySteer = 0;
     this._keyGo = false;
 
@@ -45,19 +48,20 @@ export class Controls {
     window.addEventListener('keyup', (e) => this._key(e, false));
   }
 
-  // -1 at the left edge, +1 at the right, 0 dead center; full lock arrives
-  // a little before the physical edge so small hands don't have to reach it
+  // -1 on the left, +1 on the right, 0 dead center; full lock arrives well
+  // before the edge of the screen, where fingers really land
   _sideOf(x) {
     const half = window.innerWidth / 2;
-    return Math.max(-1, Math.min(1, (x - half) / (half * 0.85)));
+    return Math.max(-1, Math.min(1, (x - half) / (half * this.cfg.steerReach)));
   }
 
-  // called once per frame: lean toward the held side, or drift home
+  // called once per frame: lean toward the held side, or (after a moment) drift home
   update(dt) {
     const target = this._pointerId !== null ? this._target : this._keySteer;
     if (this._pointerId !== null || this._keySteer !== 0) {
       this.steer += (target - this.steer) * Math.min(1, dt * this.cfg.steerResponse);
-    } else {
+      this._idle = 0;
+    } else if ((this._idle += dt) > this.cfg.steerHold) {
       const d = this.cfg.steerReturn * dt;
       this.steer = Math.abs(this.steer) <= d ? 0 : this.steer - Math.sign(this.steer) * d;
     }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TileSet, Tiler, seeded, colorPicker, frameOf, v3, ALONG, UP, ACROSS, TILE, PALETTE, TALL_H } from '../tiles.js';
+import { TileSet, Tiler, kit, seeded, colorPicker, frameOf, v3, ALONG, UP, ACROSS, TILE, PALETTE, TALL_H } from '../tiles.js';
 import { Glow } from './glow.js';
 import { skullLength } from '../track.js';
 
@@ -48,7 +48,7 @@ const BIG_MOUTH_OPEN = D(30); // the big head's beak tilts up this far
 export function stegoShape(cfg) {
   const T = cfg.stego.tile, N = cfg.stego.across ?? 1, lean = D(cfg.stego.lean);
   const b = N * T * Math.cos(lean), H = N * T * Math.sin(lean); // b = half-width at the floor
-  return { T, N, lean, b, H, clear: N > 1 ? 0.6 : 0.12, halfWidthAt: (y) => Math.max(0, b * (1 - y / H)) }; // (clear: see rider.js. The small one has no room to spare)
+  return { T, N, lean, b, H, clear: N > 1 ? 0.42 : 0.12, halfWidthAt: (y) => Math.max(0, b * (1 - y / H)) }; // (clear: see rider.js. The small one has no room to spare)
 }
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -260,7 +260,9 @@ export function layoutStego(track, cfg) {
   const root = new THREE.Group();
   root.name = 'stego';
   const sets = { sq: new TileSet('sq'), big: new TileSet('big'), tri: new TileSet('tri'), rt: new TileSet('rt'), tall: new TileSet('tall') };
-  const tiler = new Tiler(sets, T);
+  // the floor he drives on, from the lower jaw to the tip of the tail, in solid tiles (as the barn's road: see tiles.js)
+  const ground = { sq: new TileSet('sq'), big: new TileSet('big'), tri: new TileSet('tri') };
+  const tiler = new Tiler(sets, T), paver = new Tiler(ground, T);
   const node = (s, parent = root) => {
     const o = new THREE.Object3D();
     track.frame(s, o);
@@ -281,10 +283,21 @@ export function layoutStego(track, cfg) {
     return c;
   };
   const floor = (nd, z0, color, s, y = 0.02) => {
-    const P = tiler.panel(nd, frameOf(v3((-N * T) / 2, y, z0), ACROSS, ALONG), s);
-    let c = 0;
-    for (let k = 0; k < N; k++) P.sq(k, 0, (c = color([c])));
-    return c;
+    const P = paver.panel(nd, frameOf(v3((-N * T) / 2, y, z0), ACROSS, ALONG), s);
+    const row = [];
+    for (let k = 0; k < N; k++) { row.push(color(row.slice(-1))); P.sq(k, 0, row[k]); }
+    return row;
+  };
+  // Where the road bends or tips, whole squares can't meet all the way across: they fan
+  // out, and leave a gap. So under each bit of the join that opens up lies another square,
+  // half on each side of it. (nd: the row behind the join; s1: where the one in front of it is)
+  const seam = (nd, s0, s1, row) => {
+    const next = track.frame(s1, new THREE.Object3D()), under = track.frame((s0 + s1) / 2, new THREE.Object3D());
+    for (const o of [nd, next, under]) o.updateMatrix();
+    const back = nd.matrix.clone().invert(), from = back.clone().multiply(next.matrix);
+    const gap = (u) => v3((u - N / 2) * T, 0, -T / 2).applyMatrix4(from).z - T / 2; // how far apart the two rows are, u squares across (under 0, they overlap)
+    const P = paver.panel(nd, back.multiply(under.matrix).multiply(frameOf(v3((-N * T) / 2, -0.03, -T / 2), ACROSS, ALONG)), (s0 + s1) / 2);
+    row.forEach((c, k) => { if (Math.max(gap(k), gap(k + 1)) > 0.12) P.sq(k, 0, c); });
   };
 
   // ---- head -----------------------------------------------------------------
@@ -308,7 +321,7 @@ export function layoutStego(track, cfg) {
   // ---- the one-tile head: a box of a skull with a lid for an upper jaw ----
   function smallHead() {
     const cSkull = body(), cRoof = body([cSkull]);
-    tiler.panel(skull, frameOf(v3(-T, 0.02, 0), ACROSS, ALONG), hs).big(0, 0, pick([cSkull]));      // floor
+    paver.panel(skull, frameOf(v3(-T, 0.02, 0), ACROSS, ALONG), hs).big(0, 0, pick([cSkull]));      // floor
     tiler.panel(skull, frameOf(v3(-T, T, 0), ACROSS, ALONG), hs).big(0, 0, cRoof);                  // roof
     for (const side of [1, -1]) {
       const P = tiler.panel(skull, frameOf(v3(side * T, 0, 0), ALONG, UP), hs);
@@ -325,11 +338,11 @@ export function layoutStego(track, cfg) {
     const lower = new THREE.Object3D();
     skull.add(lower);
     const cLow = body([cSkull]);
-    tiler.panel(lower, frameOf(v3(-T, 0.03, -J), ACROSS, ALONG), hs).sq(0, 0, cLow).sq(1, 0, body([cLow]));
+    paver.panel(lower, frameOf(v3(-T, 0.03, -J), ACROSS, ALONG), hs).sq(0, 0, cLow).sq(1, 0, body([cLow]));
     for (const side of [1, -1])
       tiler.panel(lower, frameOf(v3(side * T, 0, -J), ALONG, UP), hs).tri(0, 0, TILE.white);
     // the tongue: a pink square, turned to a diamond, lying in the mouth
-    tiler.panel(lower, frameOf(v3(0, 0.08, -J + 0.2), ACROSS, ALONG), hs).diamond(0, 0, TILE.pink);
+    paver.panel(lower, frameOf(v3(0, 0.08, -J + 0.2), ACROSS, ALONG), hs).diamond(0, 0, TILE.pink);
 
     // upper jaw: a lid of two squares, hinged along the top front edge of the skull
     const jaw = new THREE.Object3D();
@@ -391,7 +404,7 @@ export function layoutStego(track, cfg) {
         for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (u + a < w && v + b < h && !skip(u + a, v + b)) P.sq(u + a, v + b, col());
       }
     };
-    fill(tiler.panel(skull, frameOf(v3(-wx, 0.02, 0), ACROSS, ALONG), hs), W, LS); // floor
+    fill(paver.panel(skull, frameOf(v3(-wx, 0.02, 0), ACROSS, ALONG), hs), W, LS); // floor
     fill(tiler.panel(skull, frameOf(v3(-wx, top, 0), ACROSS, ALONG), hs), W, LS);  // roof
     const flat = st.bigEyes === 'flat';
     // the forehead: from the mouth up, N−1 rows of squares (flat eyes: in
@@ -485,8 +498,8 @@ export function layoutStego(track, cfg) {
     // the lower jaw
     const lower = new THREE.Object3D();
     skull.add(lower);
-    outline(tiler.panel(lower, frameOf(v3(-wx, 0.03, 0), ACROSS, FWD), hs));
-    tiler.panel(lower, frameOf(v3(-wx, 0.09, 0), ACROSS, FWD), hs).diamond(W / 2, 0.2, TILE.pink); // the tongue
+    outline(paver.panel(lower, frameOf(v3(-wx, 0.03, 0), ACROSS, FWD), hs));
+    paver.panel(lower, frameOf(v3(-wx, 0.09, 0), ACROSS, FWD), hs).diamond(W / 2, 0.2, TILE.pink); // the tongue
 
     return { lower, jaw, eyes, open: BIG_MOUTH_OPEN, shut: 0 };
   }
@@ -510,7 +523,8 @@ export function layoutStego(track, cfg) {
     wall(nd, 1, -T / 2, seq(cl), s);
     wall(nd, -1, -T / 2, seq(cr), s);
     k0 = 0;
-    floor(nd, -T / 2, (avoid) => (k0++ === 0 ? cf : pick(avoid)), s);
+    const row = floor(nd, -T / 2, (avoid) => (k0++ === 0 ? cf : pick(avoid)), s);
+    if (i < n - 1) seam(nd, s, plan.segS(i + 1), row);
     prev = { l: cl, r: cr, f: cf };
     segs.push({ nd, s, i });
 
@@ -630,8 +644,10 @@ export function layoutStego(track, cfg) {
     spikes.push({ nd: sg.nd, s: sg.s, tips });
   }
 
+  for (const set of Object.values(ground)) for (const tile of set.tiles) tile.dim = 0.45; // (a big solid floor glows less than the rest: see glow.js)
+
   root.updateMatrixWorld(true);
-  return { root, shape, plan, sets, segs, spikes, head, hinge, skull, jaw, lower, eyes, mouthOpen, mouthShut };
+  return { root, shape, plan, sets, ground, segs, spikes, head, hinge, skull, jaw, lower, eyes, mouthOpen, mouthShut };
 }
 
 // how the head is held: lift = how far it's raised (degrees, 0 = down on the
@@ -647,7 +663,8 @@ export function buildStego(scene, track, cfg) {
   const { root, shape, plan, segs, spikes, head, hinge, jaw, eyes } = L;
   const m = track.marks;
   scene.add(root);
-  const sets = Object.values(L.sets);
+  const solid = Object.values(L.ground), sets = [...solid, ...Object.values(L.sets)];
+  for (const set of solid) set.material = kit().solid[set.shape];
   for (const set of sets) set.build(scene);
 
   // ---- life: breathing, plus glow waves for checkpoints and the boost ----

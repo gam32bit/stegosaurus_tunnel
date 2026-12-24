@@ -18,8 +18,13 @@ export const CFG = {
 
   // ---- steering (copied from vroom's feel)
   steerResponse: 7,         // how fast steering leans in while a side is held
-  steerTapNudge: 0.35,      // instant lean per tap toward the tapped side
-  steerReturn: 0.6,         // drift back to center after release
+  steerReach: 0.5,          // how far from the middle of the screen toward its side a finger has to be to
+                            // steer all the way over (1 = right at the edge; smaller = easier)
+  steerTapNudge: 0.6,       // instant lean per tap toward the tapped side: two or three taps on one
+                            // side take him right to the edge of the road
+  steerHold: 0.7,           // seconds he stays over there after the finger lifts, so the next tap
+                            // carries on from there…
+  steerReturn: 0.6,         // …and then how quickly he drifts back to the middle
   laneResponse: 6,          // higher = snappier weave
   laneSpeed: 7,             // the fastest he can slide sideways (m/s), so crossing a wide road
                             // is a swoop, not a jump…
@@ -72,7 +77,8 @@ export const CFG = {
   // ---- the stegosaurus, and the ride through it (track.js draws the line)
   stego: {
     tile: 4,                // magnet-tile size
-    weave: 4.2,             // how far either side of the middle he can weave (m)
+    weave: 5.4,             // how far either side of the middle he can weave (m; the walls lean in, so
+                            // his roof meets them at about 5: that's as far as he gets)
 
     // HOW BIG. Each size makes every wall of the tunnel (and its floor) `across`
     // tiles, and sets the numbers that have to change with it: a bigger tunnel
@@ -164,7 +170,8 @@ export const CFG = {
   // next, and comes out of the big doors in the barn's side.
   barn: {
     tile: 4,                // magnet-tile size (as the stegosaurus's)
-    weave: 3.2,             // how far either side of the middle he can weave (m; the road's edge is at 4)
+    weave: 3.4,             // how far either side of the middle he can weave (m; the road's edge is at 4,
+                            // and his wheels get right to it)
     wide: 16, long: 28,     // the barn, in tiles
     storeys: 4,             // how many floors, counting the ground and the hayloft under the roof
     storey: 2,              // how tall each one is, in tiles
@@ -209,7 +216,8 @@ export const CFG = {
   // draws the line, creatures/oval.js builds it, race.js runs the horses)
   oval: {
     tile: 4,                // magnet-tile size (as the others')
-    weave: 5.4,             // how far either side of the middle he can weave (m; the road's edge is at 8)
+    weave: 7.05,            // how far either side of the middle he can weave (m; the road's edge is at 8,
+                            // and his wheels get nearly to it)
     long: 98, wide: 58,     // the ellipse: from its middle to its far ends, and to its sides (m)
     straight: 40,           // the straight bit in the middle of each long side (m)
     line: 12,               // the start-and-finish line is this far in front of where he waits (m)
@@ -231,18 +239,23 @@ export const CFG = {
       bound: 0.42,          // …and how high it takes them (m)
       jump: 4.7,            // how high they jump the walls (m)
       most: 21,             // never further in front of him than this (m), so he can always see them
-      berth: 1.6,           // they move over for him: while he's beside one, there's always this much
-                            // from the middle of it to the middle of him (m; it takes 1.3 not to touch)
+      berth: 1.6,           // they move over for him, to whichever side of him has the room: while he's
+                            // beside one, there's always this much from the middle of it to the middle of
+                            // him (m; it takes 1.3 not to touch)…
+      berthInside: 2.1,     // …or this much when it goes by between him and the middle of the road, because
+                            // that's where the camera is
+      apart: 1.4,           // …and this much from the middle of one to the middle of the next (m)
+      edge: 7.1,            // the furthest from the middle of the road they'll go (m)
       // color: its bridle and its blanket. lane: how far left of the middle of the road (m). grid: how far in front of him it
       // lines up. gaps: [how far round he is (m), how far in front of him it is (m)], …
       // after: where it pulls up at the finish, from where he stops (in the order they come in, so
       // none has to squeeze past another). pitch: its voice, next to the
       // recording's (1): lower is deeper and slower, higher is a smaller horse
       field: [
-        { color: 'blue', lane: -3.4, grid: 10, gaps: [[0, 12], [60, 13], [110, 7], [150, -5], [220, -14], [590, -16]], after: -17, pitch: 0.94 },
-        { color: 'yellow', lane: 3.4, grid: 10, gaps: [[0, 13], [110, 15], [180, 9], [235, -5], [310, -15], [590, -20]], after: -19, pitch: 1.07 },
-        { color: 'red', lane: -5.9, grid: 13, gaps: [[0, 16], [180, 17], [245, 8], [300, -4], [355, -5], [420, 9], [470, 8], [520, -5], [590, -12]], after: -9, pitch: 0.83 },
-        { color: 'green', lane: 5.9, grid: 13, gaps: [[0, 18], [200, 19], [320, 15], [464, 18], [530, 11], [582, -2.5], [590, -3]], after: -14, pitch: 1.2 },
+        { color: 'blue', lane: -3.4, grid: 10, gaps: [[0, 12], [60, 13], [110, 8], [165, -14], [590, -16]], after: -17, pitch: 0.94 },
+        { color: 'yellow', lane: 3.4, grid: 10, gaps: [[0, 13], [110, 15], [180, 10], [240, -14], [310, -15], [590, -20]], after: -19, pitch: 1.07 },
+        { color: 'red', lane: -5.9, grid: 13, gaps: [[0, 16], [180, 17], [245, 11], [305, -13.5], [355, -13.5], [425, 12], [465, 11], [525, -13.5], [590, -13.5]], after: -9, pitch: 0.83 },
+        { color: 'green', lane: 5.9, grid: 13, gaps: [[0, 18], [200, 19], [320, 15], [464, 18], [530, 12], [582, -2.5], [590, -3]], after: -14, pitch: 1.2 },
       ],
     },
     // the camera, where it differs from cam below: further back and higher, to see

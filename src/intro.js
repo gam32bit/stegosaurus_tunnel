@@ -22,9 +22,10 @@ const smooth = (a, b, x) => {
 };
 
 // the head's pose: lift = how far it's raised (degrees; 0 = down on the
-// floor), mouth 0 = shut … 1 = wide open, shake = a turn side to side (radians)
-export const restPose = (cfg) => ({ lift: cfg.intro.headUp, mouth: 0, shake: 0 });
-export const RIDE_POSE = Object.freeze({ lift: 0, mouth: 1, shake: 0 });
+// floor), mouth 0 = shut … 1 = wide open, shake = a turn side to side (radians).
+// rear is the race track's statue: 0 = on all fours … 1 = up on its hind legs
+export const restPose = (cfg) => ({ lift: cfg.intro.headUp, mouth: 0, shake: 0, rear: 0 });
+export const RIDE_POSE = Object.freeze({ lift: 0, mouth: 1, shake: 0, rear: 0 });
 
 export function introTimes(cfg, hold) {
   const c = cfg.intro;
@@ -32,8 +33,13 @@ export function introTimes(cfg, hold) {
   return { hold, fly0, roar0, lower0, end, skipFrom: fly0 + c.skipAfter, wave: roar0 + 0.2, up: c.headUp, rear: c.roarUp };
 }
 
+// The statue is a lot heavier than a head: it starts up a moment before it neighs, just
+// as the camera gets there, stays up all through it, and comes down before the camera leaves
+const rearAt = (t, T) => smooth(T.roar0 - 0.45, T.roar0 + 0.3, t) * (1 - smooth(T.lower0 + 0.05, T.lower0 + 0.65, t));
+
 // where the head is at time t
-export function headAt(t, T) {
+export const headAt = (t, T) => (t < T.end ? { ...headPose(t, T), rear: rearAt(t, T) } : { ...RIDE_POSE });
+function headPose(t, T) {
   if (t < T.roar0) return { lift: T.up, mouth: 0, shake: 0 };
   if (t < T.lower0) {
     const a = t - T.roar0, dur = T.lower0 - T.roar0;
@@ -46,13 +52,10 @@ export function headAt(t, T) {
       shake: 0.075 * Math.sin(a * Math.PI * 2 * 3.2) * open,
     };
   }
-  if (t < T.end) {
-    const a = t - T.lower0, dur = T.end - T.lower0;
-    // the mouth opens wide first, then the head comes down and settles softly
-    const down = smooth(0.3 * dur, dur, a);
-    return { lift: T.up * (1 - down), mouth: smooth(0, 0.45 * dur, a), shake: 0 };
-  }
-  return { ...RIDE_POSE };
+  const a = t - T.lower0, dur = T.end - T.lower0;
+  // the mouth opens wide first, then the head comes down and settles softly
+  const down = smooth(0.3 * dur, dur, a);
+  return { lift: T.up * (1 - down), mouth: smooth(0, 0.45 * dur, a), shake: 0 };
 }
 
 // how far the fog is pushed back (0 = the ride's, 1 = the intro's far view)
@@ -192,13 +195,13 @@ export function barnViews({ plan: P }) {
   };
 }
 
-// The race track's: in front of the statue, looking up at its face.
+// The race track's: in front of the statue, low down, looking up at it as it rears.
 export function ovalViews(cfg) {
   const { x, z } = cfg.oval.statue, v = (dx, y, dz) => new THREE.Vector3(x + dx, y, z + dz);
   return {
     frame: { mid: new THREE.Vector3(cfg.oval.wide, 0, 0), back: 0.7, turned: [0.3, 0.68, 0.92] },
-    roar: { pos: v(0, 15, -60), look: v(3, 14, -2) },
-    roarIn: { pos: v(3, 19, -44), look: v(4, 18, -5) },
+    roar: { pos: v(-2, 11, -56), look: v(-2, 16, 2) },
+    roarIn: { pos: v(-1, 9, -43), look: v(-3, 19, 3) },
     // …and back to him under the arch, between the horses
     home: { when: 0.62, pos: new THREE.Vector3(0, 6.5, cfg.oval.line + 8), look: new THREE.Vector3(-3, 5, cfg.oval.line + 60) },
   };
