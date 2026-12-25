@@ -6,6 +6,9 @@ tail; up a ramp into the top window of a four-storey barn and down through its
 floors, past the toy animals, to the doors at the bottom; or once round a race
 track against four toy horses. Built with three.js and Vite; plays in a phone browser.
 
+**Play it:** https://gam32bit.github.io/stegosaurus_tunnel/ (pushing `main` to GitHub updates
+that page by itself, in a minute or two; the steps are in `.github/workflows/pages.yml`)
+
 ## Setup
 ```bash
 npm install
