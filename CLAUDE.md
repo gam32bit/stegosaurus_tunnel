@@ -5,7 +5,7 @@ living magnetic-tile creatures — a stegosaurus and a four-storey barn (Dylan's
 and he drives the blue car or a train in through the mouth and out the tail. The third
 level is an open race track (an ellipse) against four toy horses, which he always wins.
 On every level the vehicles and drivers he didn't pick race him too, and go flying when
-he bumps into them (`src/rivals.js`).
+he bumps into them (`src/rivals.js`). How many (0 to 3) is picked on the level screen.
 Built of tiles: the levels, the rooster on the barn and the horse statue. Not tiles: the
 toys copied from photos (`src/creatures/toys.js`).
 The approved plan lives at
@@ -30,7 +30,7 @@ The approved plan lives at
   the phone.
 - `npm run smoke` — headless logic tests (track bounds, boost, walls, the other racers).
 - `npm run check` — everything: smoke plus the real game in a hidden browser
-  (about two and a half minutes; it runs its parts side by side and prints one line for each).
+  (about three and a half minutes; it runs its parts side by side and prints one line for each).
 - `npm run build` — production build into `dist/`.
 - `npm run sounds` — voice memos in `recordings/<cheer|boost|roar|finish, or cow|pig|hen|horse|statue|farmer|rooster|dog-start|dog-end, or guy-bump|baby-bump|boy-bump|dog-bump>/` →
   leveled mp3s + `clips.json` in `public/sounds/` (family voices: show Joseph

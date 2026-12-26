@@ -53,7 +53,7 @@ import { planIntro, fitCircle, barnViews, ovalViews, IntroClock, restPose, RIDE_
 // URL extras for grown-ups: ?debug (speed/fps overlay), ?auto (drives itself),
 // ?v=car, train, yellow or blue (straight to the start line in it, no screens, no
 // intro, no first countdown), ?who=guy, baby, boy or dog (…with this driver),
-// ?level=barn or oval (…on this level), ?screen=who, pick or level (start on that
+// ?level=barn or oval (…on this level), ?racers=0 to 3 (how many others), ?screen=who, pick or level (start on that
 // screen), ?s=200 (start partway along), ?nointro (ride again goes straight to the start line), ?freeze (no
 // clock — for test screenshots).
 const params = new URLSearchParams(location.search);
@@ -208,12 +208,16 @@ const confetti = (() => {
 // put on the road, and make their noise. (They're the same ones the pick screens show.)
 const rivals = new Rivals(CFG);
 const lens = { s: 0, lx: 0 };
+// How many: picked on the level screen (0 to 3), and remembered on this phone or computer
+const howMany = (n) => (/^[0-3]$/.test(n ?? '') ? Number(n) : null);
+const remembered = () => { try { return localStorage.getItem('stego-racers'); } catch { return null; } }; // (a browser may not allow it)
+let racers = howMany(params.get('racers')) ?? howMany(remembered()) ?? CFG.rivals.count;
 const mix = (list) => { for (let i = list.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [list[i], list[j]] = [list[j], list[i]]; } return list; };
 const wideOf = (v) => Math.max(...v.profile.map(([, w]) => w));
 function rivalsIn(rollIn = 0) { // rollIn: seconds they take to drive up to the start line (0 = they're just there)
   rivalsOut();
   const crew = mix(Object.values(people).filter((p) => p !== driver));
-  const toys = mix(Object.values(vehicles).filter((v) => v !== ride)).slice(0, CFG.rivals.count[level.id]);
+  const toys = mix(Object.values(vehicles).filter((v) => v !== ride)).slice(0, racers);
   rider.halfLen = ride.halfLen;
   rider.halfWide = wideOf(ride);
   rivals.lineUp(toys.map((toy, i) => ({ toy, who: crew[i], maxLane: toy.maxLane, halfLen: toy.halfLen, halfWide: wideOf(toy) })),
@@ -260,7 +264,7 @@ function runRivals(dt) {
     const near = Math.abs(r.s - rider.s) < 40;
     track.toWorld(r.s, r.lx, r.h, spot);
     if (type === 'bump') {
-      sfx.bump(r.mode === 'air');
+      sfx.bump(r.who.name, r.mode === 'air');
       sfx.yell(r.who.name);
       sparkles.pop(spot);
       r.toy.kick();
@@ -676,6 +680,26 @@ for (const l of CFG.levels) {
   $('levels').append(b);
 }
 
+// …and how many other racers? 0 to 3; the lit one is what it is now
+const racerTiles = ['#8a93ab', '#2f7dff', '#ff9a1f', '#ff3b4e'].map((color, n) => {
+  const b = document.createElement('button');
+  b.textContent = n;
+  b.dataset.racers = n;
+  b.style.setProperty('--c', color);
+  b.addEventListener('click', () => {
+    sfx.unlock();
+    if (state !== 'level' || !settled()) return;
+    racers = n;
+    try { localStorage.setItem('stego-racers', n); } catch { /* it's just not remembered */ }
+    showRacers();
+    sfx.click();
+  });
+  $('racers').append(b);
+  return b;
+});
+const showRacers = () => racerTiles.forEach((b, n) => b.setAttribute('aria-pressed', n === racers));
+showRacers();
+
 // the creature comes alive (see intro.js); the camera flies from where it is
 function startIntro(hold, lookingAt) {
   creature.calm();
@@ -1006,6 +1030,7 @@ window.__game = {
   get maxLane() { return ride.maxLane; },
   get vehicle() { return ride.name; },
   get driver() { return driver; },
+  get racers() { return racers; },
   get state() { return state; },
   get intro() { return intro; },
   get t() { return t; },

@@ -1,23 +1,21 @@
 # Devlog
 
 ## Now
-_Updated 2026-12-24_
+_Updated 2026-12-26_
 
-- **Works:** the whole game, title to finish, with three levels: the stegosaurus, the
-  four-storey barn and the race track against four toy horses. He picks a driver (Guy,
-  Baby, Baby Dylan or the dog), a vehicle (blue car; red, yellow or blue train) and a
-  level. Every test passes (`npm run check`).
-- **Not checked on a real phone:** the new title screen and the tile letters, and how
-  smoothly it all runs, above all the vehicle screen, which now has swaying letters
-  too. Also how it sounds, as far as this session knows.
-- **Missing here:** the barn and the race track were built in sessions that closed
-  without wrapping up, so this log has no entry on why they are the way they are.
-- **Waiting on Joseph:** should "You selected BLUE CAR" be in tiles too? May it go on a
-  public web page now that "BABY DYLAN" and voices are in it (since today the clips for
-  the dog, the farm and the falling wall are in git too)? Start the red train's
-  song at the tune, skipping about 7 s of whistles and bell? Ride again straight to the
-  street light?
-- **Next:** play it on the phone; then, if he says yes, publishing with a home-screen icon.
+- **Works:** the whole game, with three levels. He holds to go; the vehicles and drivers he
+  didn't pick race him and go flying when he bumps into them, each shouting in the voice
+  Joseph recorded. How many (0 to 3) is picked on the "WHERE TO?" screen and remembered.
+  Every test passes (`npm run check`).
+- **Only on this computer so far:** all of that. The public page still has the Christmas Day
+  version, until `main` is pushed.
+- **Not checked by a person:** the four shouts in the game (does the crash drown out the end of
+  one?), whether about 6 bumps a ride is right (10 was a little too often), the number picker,
+  and how smoothly it runs on the phone with three others on the road (`?debug` shows it).
+- **Waiting on Joseph:** do the walls of tiles stay? If so, should the others keep
+  bursting through some of them (about half) ahead of him, or bounce off and leave them to him?
+  Older: "You selected BLUE CAR" in tiles too? Start the red train's song at the tune?
+- **Next:** play it on the phone, then push to publish.
 
 ## 2026-12-12 — project started
 A Christmas game for Dylan, built from the magnetic-tile tunnels he and Joseph
@@ -235,3 +233,23 @@ test now watches for that on every frame.
 back and it stops reading as a face. The camera drifts, so it has to fit at both ends of the
 drift, not just where it starts. The letters on the questions aren't there at all during
 a race, so nothing sways unseen on the phone.
+
+## 2026-12-26 — somebody to bump into
+Dylan played it on the phone and the computer. He holds rather than taps, doesn't steer
+yet, and what he loved in vroom was knocking over the trash cans. So the checkpoints and
+counters went, and the fun had to come to him: everything here is judged by a ride where he
+only holds "go" and never steers.
+
+**The other racers** aren't scripted (the horses still are). They come past, weave about in
+front and slow down, never far ahead. At first each decided by chance whether to get in his
+way, so two or three could crowd in together: about 10 bumps a ride, which Joseph found a
+little too often. Now they take turns, with a breather after each bump: about 6. The rest keep
+to one side of where he was a moment ago, not where he is, so that somebody steering for him
+can still catch them.
+
+**How many** is picked on the level screen, not on a screen of its own (one more thing between
+him and the race) or in a menu (there isn't one). It's remembered, since it's Joseph's choice
+more than Dylan's. With 0, the race track still has its four horses.
+
+**Luck in the tests.** Once the racers bumped at random, the test that counts engine sounds
+passed or failed by chance. It now runs with nobody else on the road.

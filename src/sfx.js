@@ -582,13 +582,14 @@ export class Sfx {
   boom() { this._smash(this.clips.get(BOOM) ?? this.clips.get(CRASH)); }
 
   // he's bumped into another racer: a rubbery "bonk!", and up goes a whistle as it flies off…
-  bump(flying = false) {
+  // (but only if its driver has no recording: it would drown out what they say)
+  bump(who, flying = false) {
     if (!this._ensure()) return;
     const t = this.ctx.currentTime, k = 0.9 + Math.random() * 0.25, a = this.bumpVolume;
     this._tone('sine', 340 * k, 110 * k, t, 0.22, 0.75 * a);
     this._tone('square', 510 * k, 190 * k, t, 0.1, 0.14 * a);
     this._noise(t, 0.09, 0.55 * a, 'lowpass', 1400);
-    if (flying) this._tone('sine', 520 * k, 1700 * k, t + 0.08, 0.5, 0.13 * a);
+    if (flying && !CLIP_GROUPS[`${who}-bump`].some((n) => this.clips.has(n))) this._tone('sine', 520 * k, 1700 * k, t + 0.08, 0.5, 0.13 * a);
   }
   // …and down it comes: the crash, smaller and a bit higher than a wall's
   tumble() { this._smash(this.clips.get(CRASH), this.bumpVolume, 1.3 + Math.random() * 0.25); }

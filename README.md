@@ -1,9 +1,8 @@
 # Stegosaurus Tunnel
 
 A press-and-hold racing game for a toddler: pick a driver and a toy car or train, and
-race the other three through things built of magnetic tiles, sending them flying when
-you bump into them: in the stegosaurus's mouth and out its
-tail; up a ramp into the top window of a four-storey barn and down through its
+race up to three of the others (or none) through things built of magnetic tiles, sending
+them flying when you bump into them: in the stegosaurus's mouth and out its tail; up a ramp into the top window of a four-storey barn and down through its
 floors, past the toy animals, to the doors at the bottom; or once round a race
 track against four toy horses. Built with three.js and Vite; plays in a phone browser.
 
@@ -26,8 +25,8 @@ npm run sounds   # voice memos in recordings/ → the game's sounds (see below)
 
 The screens go: title → who's driving (three people and a dog) → which vehicle (the
 blue car; the red, yellow and blue trains) → which level (the stegosaurus, the barn
-or the race track) → the race. On each, a tap anywhere picks whatever is nearest, and
-whatever the mouse or a finger touches gives a hop. A wall of tiles stands behind
+or the race track), and how many other racers → the race. For the driver and the vehicle, a
+tap anywhere picks whatever is nearest, and whatever the mouse or a finger touches gives a hop. A wall of tiles stands behind
 them, and breaks away once a level is picked. Each level's card shows the whole of it
 from the air (where from is `view`, in `levels` in `src/config.js`).
 The creature then comes alive (the camera circles it while it wags its tail, it
@@ -47,6 +46,7 @@ running:
 - `?v=car`, `train` (the red one), `yellow` or `blue`: straight to the start line,
   no screens, intro or first countdown; add `&who=guy`, `baby`, `boy` or `dog`, and
   `&level=barn` or `&level=oval` for the barn or the race track
+- `?racers=0`, `1`, `2` or `3`: with that many other racers, for that visit
 - `?screen=who`, `pick` or `level`: start on that screen
 - `?nointro`: ride again goes straight to the street light
 - `?debug`: frame rate and speed in the corner
@@ -56,14 +56,15 @@ running:
   `?size=big&debug`
 
 The other racers are the vehicles and drivers he didn't pick, on every level. Nothing they
-do is written down beforehand: they catch up with him, go by, weave about in front, and
-slow down, mostly right in his way, so he has somebody to bump into without steering. A
+do is written down beforehand: they catch up with him, go by, weave about in front, and take
+turns to slow down right in his way, so he has somebody to bump into without steering. A
 bump sends one spinning off or up through the air, and down with a crash; a moment later
 it's back in the race. It never slows him down, they never get far ahead, and he always
 wins. They stop at a wall of tiles rather than break it; often he then knocks one of them
-through it, just ahead of him. How many there are, how often they get in his
-way, how high they fly and the rest are in `rivals` in `src/config.js`; how they think is
-in `src/rivals.js`.
+through it, just ahead of him. How many there are is picked on the level screen: 0 (nobody
+else), 1, 2 or 3, remembered on that phone or computer until it's changed. How many to begin
+with (`count`), how often he bumps into them (`breather`), how high they fly and the rest are
+in `rivals` in `src/config.js`; how they think is in `src/rivals.js`.
 
 The horses never win either: they wait if he stops, and he passes the last of them just
 before the line. That's `oval.horses` in `src/config.js`.
@@ -99,10 +100,10 @@ They have folders too, for more: `recordings/cow/`, `pig/`, `hen/`, `horse/`, `s
 `farmer/`, `rooster/`, `dog-start/` and `dog-end/`. One with several clips picks a
 different one each time.
 
-What each driver shouts when he bumps into them goes in `recordings/guy-bump/`,
-`baby-bump/`, `boy-bump/` and `dog-bump/`. A second or so is plenty, and a few different
-ones each keeps it fun: it's heard several times a race. Until then each has a made-up
-shout of its own. (The bonk of the bump itself is made up, and the crash as they land is
+Each driver has a shout for when he bumps into them (`guy-bump-1.mp3` and so on), cut from
+the videos in `references/` too. For more, use `recordings/guy-bump/`, `baby-bump/`,
+`boy-bump/` and `dog-bump/`: a second or so is plenty, and a few different ones each keeps
+it fun. One without any has a made-up shout. (The bonk of the bump itself is made up, and the crash as they land is
 `crash.mp3`, a bit higher; `bumpVolume` in `src/config.js` is how loud both are.)
 
 `boom.mp3` (from `references/boom.mp4`, cut by the same command) plays when the wall of
@@ -116,7 +117,7 @@ numpy and scipy); the times it cuts at are at the top of that script.
 
 ## Checks
 `npm run smoke` tests the driving rules, the other racers, the horse race, and how all three levels are built. `npm run check` runs those and everything
-else in about two and a half minutes: it plays the whole game through its real buttons in a
+else in about three and a half minutes: it plays the whole game through its real buttons in a
 hidden browser, on a phone held upright and on its side, and saves a still of
 every screen. (It borrows Playwright and its browser from the sister project,
 `../vroom`; the scripts are in `scripts/stills/`.)

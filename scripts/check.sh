@@ -1,12 +1,12 @@
 #!/bin/bash
 # Every check at once, side by side: the driving rules (smoke), then the real game
 # in a browser with no window. Starts its own server and stops it again; takes
-# about two and a half minutes. Prints a line per check, and anything that failed.
+# about three and a half minutes. Prints a line per check, and anything that failed.
 #   bash scripts/check.sh            (or: npm run check)
 # Stills of every screen land in the folder it names at the end.
 cd "$(dirname "$0")/.." || exit 1
 OUT=$(mktemp -d "${TMPDIR:-/tmp}/stego-check-XXXXXX")
-mkdir -p "$OUT"/{countdown,replay,intro,flow,barn,track}
+mkdir -p "$OUT"/{countdown,replay,intro,flow,barn,track,racers}
 export HOME=$OUT XDG_CONFIG_HOME=$OUT # (the browser wants somewhere of its own to write)
 node node_modules/vite/bin/vite.js --port 5199 --strictPort > "$OUT/server.txt" 2>&1 & SERVER=$!
 trap 'kill $SERVER 2>/dev/null; wait $SERVER 2>/dev/null' EXIT
@@ -31,6 +31,7 @@ queue recordings node $S/sound.mjs 10
 queue intro node $S/intro.mjs "$OUT/intro"
 queue countdown node $S/countdown.mjs "$OUT/countdown"
 queue replay node $S/replay.mjs "$OUT/replay"
+for way in upright sideways computer others; do queue racers-$way node $S/racers.mjs "$OUT/racers" $way; done
 for way in upright sideways; do
   queue track-$way node $S/track.mjs "$OUT/track" $way
   queue barn-$way node $S/barn.mjs "$OUT/barn" $way
@@ -43,7 +44,7 @@ run chugs node $S/sound.mjs 6 # (counts a train's chugs in real time: it needs t
 BAD=0
 # (replay only prints what happened, ride by ride: it's fine if the page had no errors)
 grep -q 'errors: none' "$OUT/replay.txt" || echo 1 > "$OUT/replay.exit"
-for name in smoke smoke-barn smoke-track smoke-rivals {flow,track,barn}-{upright,sideways} intro countdown replay perf-{rides,levels} engines chugs songs voices recordings; do
+for name in smoke smoke-barn smoke-track smoke-rivals {flow,track,barn}-{upright,sideways} racers-{upright,sideways,computer,others} intro countdown replay perf-{rides,levels} engines chugs songs voices recordings; do
   N=$(grep -c PASS "$OUT/$name.txt"); [ "$N" = 0 ] && N="no errors" || N="$N passed"
   if [ "$(cat "$OUT/$name.exit")" = 0 ]; then echo "ok      $name  ($N, $(cat "$OUT/$name.secs") s)"
   else BAD=1; echo "FAILED  $name"; grep -h "FAIL\|ERR" "$OUT/$name.txt" || tail -n 5 "$OUT/$name.txt"; fi

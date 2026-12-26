@@ -130,7 +130,7 @@ if (part(6)) {
     P.createBufferSource = function () { window.__made.src++; return b.call(this); };
   });
   const ride = async (v, every) => {
-    await page.goto(`http://localhost:5199/?freeze&v=${v}`);
+    await page.goto(`http://localhost:5199/?freeze&racers=0&v=${v}`); // (nobody to bump into: each bump makes sounds of its own, and how many there are is luck)
     await page.waitForFunction(() => window.__game);
     return page.evaluate(([every]) => {
       const g = window.__game;
@@ -148,14 +148,14 @@ if (part(6)) {
   {
     const calm = await ride('car', 9), mash = await ride('car', 1);
     console.log(`      car: ${calm.taps} taps → ${calm.osc} tones, ${calm.src} hisses; ${mash.taps} taps → ${mash.osc} tones, ${mash.src} hisses`);
-    check('car: hammering taps rev the one engine, no pile-up of sounds', mash.osc - calm.osc <= 12 && mash.src - calm.src <= 12,
+    check('car: hammering taps rev the one engine, no pile-up of sounds', calm.osc > 0 && mash.osc - calm.osc <= 2 && mash.src - calm.src <= 2,
       `${mash.osc - calm.osc} extra tones, ${mash.src - calm.src} extra hisses for ${mash.taps - calm.taps} extra taps`);
   }
   // the train's sounds are timed by the sound clock, so it runs in real time:
   // 6 seconds of driving, tapping gently, then hammering. (Its song plays in
   // place of the steady chug, so what's left is one chuff per tap.)
   const live = async (every, v, page) => {
-    await page.goto(`http://localhost:5199/?v=${v}`);
+    await page.goto(`http://localhost:5199/?racers=0&v=${v}`);
     await page.waitForFunction(() => window.__game);
     return page.evaluate((every) => new Promise((res) => {
       const g = window.__game;
@@ -311,7 +311,7 @@ if (part(9)) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });
   const page = await ctx.newPage();
   const clips = JSON.parse((await import('node:fs')).readFileSync(new URL('../../public/sounds/clips.json', import.meta.url), 'utf8'));
-  await page.route('**/sounds/clips.json', (r) => r.fulfill({ json: { ...clips, cow: ['cow-pretend'], 'baby-bump': ['cow-pretend'], pig: [], 'dog-start': ['dog-start-pretend'], 'dog-end': [] } }));
+  await page.route('**/sounds/clips.json', (r) => r.fulfill({ json: { ...clips, cow: ['cow-pretend'], 'baby-bump': ['cow-pretend'], 'guy-bump': [], pig: [], 'dog-start': ['dog-start-pretend'], 'dog-end': [] } }));
   const tone = Buffer.alloc(44 + 2 * 44100 * 0.5); // half a second of an A, as a .wav
   tone.write('RIFF', 0); tone.writeUInt32LE(tone.length - 8, 4); tone.write('WAVEfmt ', 8); tone.writeUInt32LE(16, 16); tone.writeUInt16LE(1, 20); tone.writeUInt16LE(1, 22);
   tone.writeUInt32LE(44100, 24); tone.writeUInt32LE(88200, 28); tone.writeUInt16LE(2, 32); tone.writeUInt16LE(16, 34); tone.write('data', 36); tone.writeUInt32LE(tone.length - 44, 40);
@@ -387,10 +387,10 @@ if (part(10)) {
   await page.goto('http://localhost:5199/?freeze');
   await page.waitForFunction(() => window.__game);
   await page.evaluate(() => { const g = window.__game; g.sfx.unlock(); g.toWho(); g.advance(1); });
-  const ALL = ['dog-start-1', 'dog-end-1', 'rooster-1', 'hen-1', 'cow-1', 'pig-1', 'horse-1', 'statue-1', 'farmer-1'];
+  const ALL = ['guy-bump-1', 'baby-bump-1', 'boy-bump-1', 'dog-bump-1', 'dog-start-1', 'dog-end-1', 'rooster-1', 'hen-1', 'cow-1', 'pig-1', 'horse-1', 'statue-1', 'farmer-1'];
   await page.waitForFunction((all) => all.every((n) => window.__game.sfx.clips.has(n)), ALL, { timeout: 15000 }).catch(() => {});
   const missing = await page.evaluate((all) => all.filter((n) => !window.__game.sfx.clips.has(n)), ALL);
-  check("the dog's and the animals' recordings all load", missing.length === 0, missing.length ? `missing: ${missing}` : `${ALL.length} of them`);
+  check("the dog's, the animals' and the four bumped drivers' recordings all load", missing.length === 0, missing.length ? `missing: ${missing}` : `${ALL.length} of them`);
   // run it until something's so, and say what was heard on the way
   const hear = (what, cond, every = 0) => page.evaluate(([what, cond, every]) => {
     const g = window.__game, go = new Function('g', what), until = new Function('g', `return ${cond}`);
@@ -399,7 +399,8 @@ if (part(10)) {
     go(g);
     let n = 0;
     while (!until(g) && n++ < 9000) { if (every && n % every === 0) g.tap(); g.advance(1 / 60, { render: false }); }
-    return window.__said.map((x) => ({ ...x }));
+    window.__shouts = window.__said.filter((x) => x.name.endsWith('-bump-1')).map((x) => x.name); // (the other racers': looked at on their own)
+    return window.__said.filter((x) => !x.name.endsWith('-bump-1')).map((x) => ({ ...x }));
   }, [what, cond, every]);
   const names = (list) => [...new Set(list.map((x) => x.name))].sort().join(', ');
   check('picking the dog plays his line', names(await hear("g.chooseWho('dog')", "g.state === 'pick'")) === 'dog-start-1');
@@ -408,6 +409,8 @@ if (part(10)) {
   await hear('', "g.state === 'ready'");
   h = await hear('', "g.state === 'finish'", 9);
   check('…on the ride: chickens, pigs, cows, and the horse, as he passes each, and the farmer waiting outside', h.map((x) => x.name).join() === 'hen-1,hen-1,pig-1,pig-1,cow-1,cow-1,horse-1,farmer-1', h.map((x) => x.name).join());
+  const shouts = await page.evaluate(() => window.__shouts);
+  check('…and whoever he bumps into shouts, in their own voice: never the dog, who is driving', shouts.length >= 3 && !shouts.includes('dog-bump-1') && shouts.every((n) => ALL.includes(n)), shouts.join(', '));
   h = await hear('', "document.getElementById('menu').classList.contains('show')");
   check('…and at the finish the rooster crows, then the dog says his line', h.some((x) => x.name === 'rooster-1') && h.filter((x) => x.name === 'dog-end-1').length === 1, names(h));
   h = await hear("g.toPick(); g.advance(0.7); g.setOffIn('car', 'oval')", "g.state === 'intro' && g.intro.t > g.intro.plan.T.roar0 + 1");

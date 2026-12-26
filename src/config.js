@@ -82,16 +82,18 @@ export const CFG = {
   // level, making it up as they go (rivals.js says how), and when he bumps into one it
   // goes spinning away, or flying through the air, and crashes. It never slows him down.
   rivals: {
-    count: { stego: 3, barn: 3, oval: 3 }, // how many on each level (0 to 3)
+    count: 3,               // how many race him until somebody picks another number on the level screen (0 to 3; after
+                            // that, the game remembers what they picked on that phone or computer)
     rollIn: 2,              // seconds they take to drive up to the start line, during the 3, 2, 1
     most: 19,               // never further in front of him than this (m); they wait if he stops
     behind: 11,             // …and never further behind (that's out of sight), so they're soon back
     lead: [6, 11],          // how far in front they like to get (m, from … to: each time different)
-    leadTime: [0.2, 1.2],   // how long they weave about there (seconds) before they slow down
     catchUp: 15,            // how much faster than him they go to get past (m/s)
-    dawdle: 0.5,           // how fast they go when they slow down in front of him (1 = as fast as him; lower = easier to hit)
-    inHisWay: 0.8,          // how often they slow down right in his way (1 = always, so he needs no steering at all)
-    bumpEvery: 2.5,         // if he hasn't bumped anyone for this long (s), the next one is always in his way
+    dawdle: 0.5,            // how fast they go when they slow down in front of him (1 = as fast as him; lower = easier to hit)
+    breather: [2.2, 3.6],   // HOW OFTEN HE BUMPS INTO THEM: they take turns to slow down right in his way, and after a
+                            // bump the next one waits this long first (seconds, from … to; bigger = fewer bumps). The
+                            // others keep to one side of him, unless somebody steers into them
+    aside: 1.9,             // how far to one side of him that is (m)
     weaveTime: [0.7, 1.9],  // seconds between one swerve and the next
     slide: 6,               // the quickest they go sideways (m/s)
     berth: 2.15,            // how far to one side of him they pass (m)

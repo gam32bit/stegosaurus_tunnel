@@ -30,7 +30,7 @@
 // The drivers' lines and the farm's animals (VIDEOS, below) are cut from the phone
 // videos in references/ in the same way, one clip from each. A driver has one for when
 // he's picked (<name>-start.mp3) and one for when he's jumped out at the finish
-// (<name>-end.mp3). boom.mp3 is for the wall that breaks to show the level he picked.
+// (<name>-end.mp3), and one for when he bumps into them (<name>-bump-1.mp3). boom.mp3 is for the wall that breaks to show the level he picked.
 // Only the sound is kept.
 //
 //   node scripts/sounds.mjs [recordings-dir] [sounds-dir]   (defaults: recordings public/sounds)
@@ -48,6 +48,7 @@ const VIDEOS = { // clip: the video in references/ it's cut from
   'dog-start-1': 'dog_start.mp4', 'dog-end-1': 'dog_end.mp4',
   'rooster-1': 'barn_chicken.mp4', 'hen-1': 'chickens.mp4', 'cow-1': 'cows.mp4', 'pig-1': 'pigs.mp4',
   'horse-1': 'horses.mp4', 'statue-1': 'horse_race.mp4', 'farmer-1': 'farmer.mp4',
+  'guy-bump-1': 'guycrash.mp4', 'baby-bump-1': 'babycrash.mp4', 'boy-bump-1': 'babydylancrash.mp4', 'dog-bump-1': 'dogcrash.mp4',
   boom: 'boom.mp4', // (the wall of tiles breaking to show the level)
 };
 const TARGET_MEAN = -20;  // dB, vroom's level
