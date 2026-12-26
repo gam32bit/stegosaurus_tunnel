@@ -5,7 +5,7 @@ import { seeded } from './tiles.js';
 // the stegosaurus, rolling fields for the barn, and for the race track a day at the
 // Derby, with the grandstand and its twin spires. All of it is simple shapes in flat
 // colors, like cut-out paper, and duskier than real daylight: the tiles are see-through
-// and the gates glow, and they'd fade away in front of anything bright.
+// and they'd fade away in front of anything bright.
 //
 // Two pieces for each level, drawn before everything else, one draw call apiece:
 //   - the PANORAMA, all the way round: sky, hills, and whatever stands on them. It's

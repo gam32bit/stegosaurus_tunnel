@@ -22,6 +22,7 @@ import { TunnelCam } from './camera.js';
 import { Sfx } from './sfx.js';
 import { Sparkles } from './sparkles.js';
 import { planCourse, CourseBrain, Course } from './checkpoints.js';
+import { Rivals, MID } from './rivals.js';
 import { TileSet, place, kit, PALETTE } from './tiles.js';
 import { planIntro, fitCircle, barnViews, ovalViews, IntroClock, restPose, RIDE_POSE, creatureFrame } from './intro.js';
 
@@ -32,13 +33,14 @@ import { planIntro, fitCircle, barnViews, ovalViews, IntroClock, restPose, RIDE_
 // round it while it wags its tail, it roars, a rainbow runs down its body, it
 // opens wide and lowers its head to the floor, and the camera swoops down behind
 // the vehicle. The driver walks up and hops in, and a street light counts down
-// 3, 2, 1, GO. Tap to go, through the gates and walls, over the rainbow pads, out
-// the tail to a celebration: the driver jumps out and dances, the tail wags, tile
+// 3, 2, 1, GO, while the other racers (the vehicles and drivers he didn't pick:
+// rivals.js) pull up. Hold to go, through the walls, over the rainbow pads, and
+// into the other racers, who go flying; then out the tail to a celebration: the driver jumps out and dances, the tail wags, tile
 // confetti pops out of its spikes. Then four buttons: ride again, or pick another
 // driver, vehicle or level.
 //
 // There are three LEVELS: the stegosaurus, the barn (creatures/barn.js) and the race
-// track (creatures/oval.js), each with its own road, checkpoints and creature. "The
+// track (creatures/oval.js), each with its own road, walls and creature. "The
 // creature" below is whichever one is up. The barn and the race track have no head to
 // lower, so they do their own thing in each of those places: the rooster on the roof
 // crows, the farm calls, the drawbridge comes down; the statue neighs, the horses he's
@@ -93,7 +95,7 @@ let driver = people[params.get('who')] ?? people[CHARACTERS[0]]; // …and who's
 const sparkles = new Sparkles(scene, CFG.boost.trailRate);
 
 // ---- the levels ----------------------------------------------------------------
-// Everything that belongs to one: its road, its creature, its gates and walls.
+// Everything that belongs to one: its road, its creature, its walls.
 // They're all built as the page loads, each in a group of its own, and only the
 // one he's playing shows. (All their roads start out the same way — straight and
 // flat from the start line — so the screens before a race suit any of them.)
@@ -110,7 +112,7 @@ function addLevel(id, track, build, { at, cam = {}, views, cry }) {
   // points all over it, and all along its road too: its picture on the card shows all of them
   const whole = [...creature.outline];
   for (let s = track.marks.mouth; s < track.marks.finish; s += 8) for (const lx of [-5, 5]) whole.push(track.toWorld(s, lx, 0));
-  levels[id] = { id, group, track, creature, items, brain: new CourseBrain(items), course, scenery, whole, cam: { ...CFG.cam, ...cam }, views, cry };
+  levels[id] = { id, group, track, creature, items, brain: new CourseBrain(items, CFG.course.padSeen), course, scenery, whole, cam: { ...CFG.cam, ...cam }, views, cry };
 }
 addLevel('stego', stegoTrack(CFG), buildStego, { cry: (happy) => { sfx.roar(happy); } });
 addLevel('barn', barnTrack(CFG), buildBarn, { at: CFG.barn, cam: CFG.barn.cam, views: barnViews, cry: (happy) => sfx.animal('rooster', { happy }) });
@@ -201,26 +203,75 @@ const confetti = (() => {
   };
 })();
 
-// ---- the little tile pips at the top -------------------------------------
-const pipsEl = document.getElementById('pips');
-const pipEls = [...pipsEl.children];
-const css = (hex) => '#' + new THREE.Color(hex).getHexString();
-function setPips(n, color) {
-  pipsEl.classList.remove('drain');
-  pipEls.forEach((el, i) => {
-    const on = i < n;
-    if (on && !el.classList.contains('on')) {
-      el.classList.add('on');
-      el.style.background = color;
-      el.style.boxShadow = `0 0 16px ${color}`;
-    }
-  });
-  pipsEl.classList.toggle('full', n >= 3);
+// ---- the other racers -------------------------------------------------------------
+// The vehicles and drivers he didn't pick. rivals.js decides what they do; here they're
+// put on the road, and make their noise. (They're the same ones the pick screens show.)
+const rivals = new Rivals(CFG);
+const lens = { s: 0, lx: 0 };
+const mix = (list) => { for (let i = list.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [list[i], list[j]] = [list[j], list[i]]; } return list; };
+const wideOf = (v) => Math.max(...v.profile.map(([, w]) => w));
+function rivalsIn(rollIn = 0) { // rollIn: seconds they take to drive up to the start line (0 = they're just there)
+  rivalsOut();
+  const crew = mix(Object.values(people).filter((p) => p !== driver));
+  const toys = mix(Object.values(vehicles).filter((v) => v !== ride)).slice(0, CFG.rivals.count[level.id]);
+  rider.halfLen = ride.halfLen;
+  rider.halfWide = wideOf(ride);
+  rivals.lineUp(toys.map((toy, i) => ({ toy, who: crew[i], maxLane: toy.maxLane, halfLen: toy.halfLen, halfWide: wideOf(toy) })),
+    { track, shape: creature.shape, high: CFG[level.id].toss }, rollIn);
+  for (const { toy, who } of rivals.list) {
+    toy.reset();
+    who.reset();
+    who.sitIn(toy);
+    toy.group.visible = who.group.visible = true;
+  }
+  placeRivals(0);
 }
-function clearPips(drain = false) {
-  pipsEl.classList.toggle('drain', drain);
-  pipsEl.classList.remove('full');
-  pipEls.forEach((el) => { el.classList.remove('on'); el.style.background = ''; el.style.boxShadow = ''; });
+function rivalsOut() {
+  for (const { toy, who } of rivals.list) {
+    who.reset();
+    who.group.visible = false;
+    toy.reset(); // (its steam goes too)
+    toy.group.rotation.set(0, 0, 0);
+    toy.group.visible = false;
+  }
+  rivals.clear();
+}
+const base = new THREE.Quaternion(), turn = new THREE.Euler(0, 0, 0, 'YXZ'), middle = new THREE.Vector3();
+function placeRivals(dt) {
+  for (const r of rivals.list) {
+    const { toy, who } = r, g = toy.group, up = r.mode !== 'race';
+    base.setFromEuler(turn.set(-track.pitch(r.s), track.heading(r.s) + r.yaw, 0));
+    g.quaternion.copy(base).multiply(r.q);
+    g.position.copy(track.toWorld(r.s, r.lx, r.h, middle)).sub(middle.set(0, MID, 0).applyQuaternion(g.quaternion)); // (it tumbles about its middle)
+    if (!dt) continue;
+    toy.update(dt, up ? 0 : r.v, up ? 0 : THREE.MathUtils.clamp(-r.vx / 6, -1, 1), 0);
+    who.whee = up || celebrated ? 1 : 0; // arms up!
+    who.update(dt);
+  }
+}
+// a moment of their race, once he's moved. Then it's drawn, and heard
+function runRivals(dt) {
+  if (!rivals.list.length) return;
+  lens.s = rider.s - level.cam.dist - rider.boostK * CFG.boost.pullBack;
+  lens.lx = -rider.lane * level.cam.follow;
+  const race = creature.race, herd = race?.runners.map((h) => ({ s: h.s, v: h.v, lx: h.lx, up: race.jump(h) > 2 }));
+  const wallAt = brain.wallAhead(rider.s + ride.halfLen);
+  for (const { type, r, by } of rivals.step(dt, rider, { go: state !== 'count', wall: wallAt, lens, herd })) {
+    const near = Math.abs(r.s - rider.s) < 40;
+    track.toWorld(r.s, r.lx, r.h, spot);
+    if (type === 'bump') {
+      sfx.bump(r.mode === 'air');
+      sfx.yell(r.who.name);
+      sparkles.pop(spot);
+      r.toy.kick();
+      if (!by) { cam.shake(CFG.rivals.shake); ride.kick(); driver.kick(); }
+    } else if (type === 'crash' && near) {
+      sfx.tumble();
+      sparkles.pop(spot);
+    } else if (type === 'wall') { const ev = brain.smash(wallAt); if (ev) handle(ev); }
+    else if (type === 'back') r.toy.reset(); // (it may have been moved: its steam starts afresh)
+  }
+  placeRivals(dt);
 }
 
 // ---- the pictures on the buttons, drawn once as the page loads --------------
@@ -364,8 +415,8 @@ function bannerIn(name, color) {
 }
 const bannerOut = () => { if (picked.classList.contains('show')) picked.classList.replace('show', 'out'); };
 
-// everything from the last race put back as new: walls standing, pips empty,
-// confetti gone, nobody talking; the creature's head down and mouth open
+// everything from the last race put back as new: walls standing, the other racers
+// gone, confetti gone, nobody talking; the creature's head down and mouth open
 function resetRace() {
   timers = [];
   sfx.quiet(); // nothing from the last ride talks over this one
@@ -383,13 +434,13 @@ function resetRace() {
   rider.reset(Number(params.get('s')) || track.marks.start);
   rider.maxLane = ride.maxLane;
   rider.onFinish = onFinish;
+  rivalsOut();
   brain.reset();
-  while (brain.next < items.length && items[brain.next].s <= rider.s + ride.halfLen) brain.next++;
+  brain.skipTo(rider.s + ride.halfLen);
   course.reset();
   cam.reset();
   cam.fit(ride.cam);
   confetti.hide();
-  clearPips();
   menu.classList.remove('show');
 }
 
@@ -433,13 +484,12 @@ function lamp(color, text = '') {
     el.firstChild.textContent = on ? text : '';
   }
 }
-let revving = false; // he pressed while it was counting
 function startCountdown(lead) {
   const c = CFG.countdown;
   state = 'count';
   ui('count');
-  revving = false;
   lightIn();
+  rivalsIn(Math.min(CFG.rivals.rollIn, lead + 2.7 * c.beat)); // (they're there before it's green)
   [['red', '3'], ['red', '2'], ['yellow', '1']].forEach(([color, n], i) => later(lead + i * c.beat, () => { lamp(color, n); sfx.beep(); }));
   later(lead + 3 * c.beat, () => {
     lamp('green', 'GO');
@@ -448,7 +498,7 @@ function startCountdown(lead) {
     ui('ride');
     showHint();
     later(c.green, lightAway);
-    if (revving && controls.throttle) drive(); // still holding on: green means go
+    if (controls.throttle) drive(); // he's holding on already, however long he has been: green means go
   });
 }
 
@@ -752,7 +802,7 @@ controls.onPedal = () => {
   sfx.unlock();
   if (state === 'intro') { intro.tap(); return; } // a tap skips the intro (after a moment) — it never drives
   if (state === 'board') { driver.hurry = CFG.board.hurry; return; }     // hurry up!
-  if (state === 'count') { revving = true; engineTap(); return; } // red light: it hops and revs on the spot
+  if (state === 'count') { engineTap(); return; } // red light: it hops and revs on the spot
   if (state === 'ready' || state === 'ride') drive(); // taps only drive once the light is green
 };
 // what every tap sounds and looks like: a hop, and a rev or a chuff
@@ -804,24 +854,15 @@ onTap('picklevel', () => toLevel());
 onTap('restart', startOver);
 
 function handle(ev) {
-  const color = ev.type === 'wall' ? css(PALETTE[(ev.item.n * 3) % PALETTE.length]) : 'conic-gradient(#ff4d6d,#ffe14d,#4dff88,#4dd2ff,#9d6bff,#ff4d6d)';
   fwd.set(Math.sin(rider.yaw), 0, Math.cos(rider.yaw));
   track.toWorld(ev.item.s, 0, 1.2, ahead);
-  if (ev.type === 'gate') {
-    course.trigger(ev, t);
-    sfx.chime();
-    setTimeout(() => sfx.cheer(), 260);
-    creature.flash(ev.item.s, t, 0.9);
-    sparkles.fountain(ahead);
-    setPips(ev.meter, color);
-  } else if (ev.type === 'wall') {
+  if (ev.type === 'wall') {
     course.trigger(ev, t, rider.speed, fwd);
     creature.smashed?.(ev.item.s);
     sfx.crash();
     setTimeout(() => sfx.cheer(), 320);
     cam.shake(CFG.course.smashShake);
     creature.flash(ev.item.s, t, 0.7);
-    setPips(ev.meter, color);
   } else if (ev.type === 'reveal') {
     course.trigger(ev, t);
     sfx.reveal();
@@ -832,7 +873,6 @@ function handle(ev) {
     rider.startBoost();
     sfx.whoosh();
     sfx.horn(ride);
-    clearPips(true);
     creature.flash(ev.item.s, t, 1);
   }
 }
@@ -902,13 +942,14 @@ function tick(dt) {
   creature.run?.(dt, t, rider, state !== 'count');
   creature.update(t, rider.s, rider.boostK);
 
-  // taps drive only once the ride is under way: a finger still down from
-  // the pick screen, or held through the swoop, doesn't set off on its own
+  // nothing drives until the light is green: a finger held down through the swoop
+  // or the count doesn't set off on its own before then
   rider.throttle = state === 'ride' && (controls.throttle || auto);
   if (auto && state === 'ready') state = 'ride';
   rider.steer = state === 'count' ? 0 : auto ? Math.sin(t * 0.8) * 0.9 : controls.steer; // (no sliding about at the red light)
   rider.update(dt);
   if (state === 'ride') for (const ev of brain.update(rider.s + ride.halfLen)) handle(ev);
+  runRivals(dt);
   if (state === 'finish' && !celebrated && rider.speed < 0.8) celebrate();
 
   ride.group.position.copy(rider.pos);
@@ -943,7 +984,7 @@ if (levels[params.get('level')]) useLevel(params.get('level'));
 // ?v=… (or ?auto) goes straight to the start line; ?screen=… to that screen
 const skipTo = params.get('screen') ? null : params.get('v') ?? (params.has('auto') ? 'car' : null);
 if (vehicles[params.get('v')]) ride = vehicles[params.get('v')];
-if (vehicles[skipTo]) { restart(); if (!params.has('freeze')) showHint(); }
+if (vehicles[skipTo]) { restart(); rivalsIn(); if (!params.has('freeze')) showHint(); }
 else ({ who: toWho, pick: toPick, level: toLevel }[params.get('screen')] ?? toTitle)();
 
 // ---- debug overlay + test hooks ---------------------------------------------
@@ -952,7 +993,7 @@ const debug = params.has('debug');
 if (debug) debugEl.style.display = 'block';
 let frames = 0, fpsTime = 0, fps = 0;
 window.__game = {
-  rider, levels, cam, scene, renderer, camera, CFG, vehicles, people, who, pick, stage, sfx, THREE,
+  rider, levels, cam, rivals, scene, renderer, camera, CFG, vehicles, people, who, pick, stage, sfx, THREE,
   // whichever level is up…
   get level() { return level.id; },
   get track() { return track; },
@@ -1005,6 +1046,6 @@ if (!params.has('freeze')) renderer.setAnimationLoop(() => {
       `fps ${fps}   ${state}${intro ? ' ' + intro.t.toFixed(1) + 's' : ''}   ${ride.name}\nspeed ${rider.speed.toFixed(1)} (cruise ${CFG.cruise})\n` +
       `at ${rider.s.toFixed(0)} / ${track.marks.finish.toFixed(0)}\n` +
       `lane ${rider.lane.toFixed(2)} of ±${ride.maxLane.toFixed(2)}\n` +
-      `boost ${rider.boostK.toFixed(2)}  pips ${brain.meter}`;
+      `boost ${rider.boostK.toFixed(2)}\nracers ${rivals.list.map((r) => `${r.toy.name} ${(r.s - rider.s).toFixed(0)}${r.mode === 'race' ? '' : ' ' + r.mode}`).join('  ')}`;
   }
 });

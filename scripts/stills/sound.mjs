@@ -201,11 +201,13 @@ if (part(7)) {
   await page.addInitScript(() => {
     window.__clips = [];
     const S = AudioBufferSourceNode.prototype, start = S.start, stop = S.stop;
-    S.start = function (...a) { this.__c = { name: [...(window.__game?.sfx.clips ?? [])].find(([, b]) => b === this.buffer)?.[0], secs: +this.buffer.duration.toFixed(2), loop: this.loop, from: this.loopStart, to: this.loopEnd, stopped: false }; window.__clips.push(this.__c); return start.apply(this, a); };
+    S.start = function (...a) { this.__c = { name: [...(window.__game?.sfx.clips ?? [])].find(([, b]) => b === this.buffer)?.[0], secs: +this.buffer.duration.toFixed(2), rate: this.playbackRate.value, loop: this.loop, from: this.loopStart, to: this.loopEnd, stopped: false }; window.__clips.push(this.__c); return start.apply(this, a); };
     S.stop = function (...a) { if (this.__c) this.__c.stopped = true; return stop.apply(this, a); };
   });
+  // (a wall's crash is the recording as it is; a racer coming down plays it a bit higher)
+  const tumbles = () => page.evaluate(() => window.__clips.filter((c) => c.name === 'crash' && c.rate > 1).length);
   const songs = () => page.evaluate(() => window.__clips.filter((c) => c.loop && c.secs > 15));
-  const count = (name) => page.evaluate((name) => window.__clips.filter((c) => c.name === name).length, name), crashes = () => count('crash'), booms = () => count('boom');
+  const count = (name) => page.evaluate((name) => window.__clips.filter((c) => c.name === name && c.rate === 1).length, name), crashes = () => count('crash'), booms = () => count('boom');
   const ready = () => page.waitForFunction(() => ['train-song', 'crash', 'boom'].every((n) => window.__game.sfx.clips.has(n)), null, { timeout: 15000 });
   const adv = (sec) => page.evaluate((sec) => window.__game.advance(sec, { render: false }), sec);
   const drive = () => page.evaluate(() => { const g = window.__game; let n = 0; while (g.state !== 'finish' && n < 6000) { if (n++ % 9 === 0) g.tap(); g.advance(1 / 60, { render: false }); } g.advance(3, { render: false }); });
@@ -230,6 +232,7 @@ if (part(7)) {
   check('…and stops the moment he crosses it', (await songs())[0].stopped && (await page.evaluate(() => window.__game.rider.speed)) > 5);
   await adv(3);
   check('each of the three walls plays the crash', (await crashes()) === 3 && (await booms()) === 1, `${await crashes()} crashes on the way`);
+  check('…and the racers he sends flying come down with one of their own', (await tumbles()) >= 3, `${await tumbles()} of them`);
   await page.evaluate(() => window.__game.rideAgain());
   await adv(3);
   await skipIntro();
@@ -308,7 +311,7 @@ if (part(9)) {
   const ctx = await browser.newContext({ viewport: { width: 412, height: 860 } });
   const page = await ctx.newPage();
   const clips = JSON.parse((await import('node:fs')).readFileSync(new URL('../../public/sounds/clips.json', import.meta.url), 'utf8'));
-  await page.route('**/sounds/clips.json', (r) => r.fulfill({ json: { ...clips, cow: ['cow-pretend'], pig: [], 'dog-start': ['dog-start-pretend'], 'dog-end': [] } }));
+  await page.route('**/sounds/clips.json', (r) => r.fulfill({ json: { ...clips, cow: ['cow-pretend'], 'baby-bump': ['cow-pretend'], pig: [], 'dog-start': ['dog-start-pretend'], 'dog-end': [] } }));
   const tone = Buffer.alloc(44 + 2 * 44100 * 0.5); // half a second of an A, as a .wav
   tone.write('RIFF', 0); tone.writeUInt32LE(tone.length - 8, 4); tone.write('WAVEfmt ', 8); tone.writeUInt32LE(16, 16); tone.writeUInt16LE(1, 20); tone.writeUInt16LE(1, 22);
   tone.writeUInt32LE(44100, 24); tone.writeUInt32LE(88200, 28); tone.writeUInt16LE(2, 32); tone.writeUInt16LE(16, 34); tone.write('data', 36); tone.writeUInt32LE(tone.length - 44, 40);
@@ -320,10 +323,10 @@ if (part(9)) {
   await page.waitForFunction(() => window.__game);
   const heard = await page.evaluate(async () => {
     const g = window.__game, res = {}, level = (d) => { let sum = 0, n = 0, peak = 0, end = 0; for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); peak = Math.max(peak, a); if (a > 0.01) { end = i; sum += a * a; n++; } } return { db: 10 * Math.log10(sum / Math.max(1, n)), peak, secs: end / 44100 }; };
-    for (const kind of ['rooster', 'hen', 'pig', 'cow', 'horse', 'farmer', 'dog-start', 'dog-end']) {
+    for (const kind of ['rooster', 'hen', 'pig', 'cow', 'horse', 'farmer', 'dog-start', 'dog-end', 'guy-bump', 'baby-bump', 'boy-bump', 'dog-bump']) {
       const s = Object.create(g.sfx);
       Object.assign(s, { ctx: new OfflineAudioContext(1, 44100 * 3, 44100), calls: new Map(), clips: new Map(), last: {}, live: new Set(), busyUntil: 0, _ensure: () => true });
-      if (kind.startsWith('dog')) s.say('dog', kind.slice(4)); else s.animal(kind);
+      if (kind.endsWith('-bump')) s.yell(kind.slice(0, -5)); else if (kind.startsWith('dog')) s.say('dog', kind.slice(4)); else s.animal(kind);
       res[kind] = level((await s.ctx.startRendering()).getChannelData(0));
     }
     return res;
@@ -341,6 +344,20 @@ if (part(9)) {
     return { made: made.join(), calling, busy, after: s.calls.size };
   });
   check("a recording takes the stand-in's place, just for that animal", who.made === 'pig' && who.calling === 'cow,pig', JSON.stringify(who));
+  // another racer: bumping into the baby plays the baby's own recording, into the man in green his stand-in
+  const bumped = await page.evaluate(() => {
+    const g = window.__game, s = g.sfx, heard = [], stand = s._standIn, pick = s._pick, out = {};
+    s._standIn = function (kind, ...a) { heard.push(`made-up ${kind}`); return stand.call(this, kind, ...a); };
+    s._pick = function (group) { const b = pick.call(this, group); if (b && group.endsWith('-bump')) heard.push(`recorded ${group}`); return b; };
+    const him = Object.keys(g.people).find((n) => n !== 'baby' && n !== 'guy');
+    g.toWho(); g.advance(1, { render: false }); g.chooseWho(him); while (g.state !== 'pick') g.advance(1 / 60, { render: false });
+    g.setOffIn('car', 'barn'); while (g.state !== 'ready') { g.tap(); g.advance(1 / 60, { render: false }); }
+    s.quiet(); heard.length = 0;
+    for (const who of ['baby', 'guy']) { const r = g.rivals.list.find((q) => q.who.name === who); g.rivals.list.forEach((q) => { q.s = g.rider.s + (q === r ? 1.2 : 12); q.lx = 0; q.mode = 'race'; q.v = 0; }); g.rider.speed = 20; s.calls.clear(); g.advance(1 / 60, { render: false }); out[who] = heard.splice(0).join(); }
+    s._standIn = stand; s._pick = pick;
+    return out;
+  });
+  check('bumping into somebody makes that driver shout: their own recording, or the made-up one', bumped.baby === 'recorded baby-bump' && bumped.guy === 'made-up guy-bump', JSON.stringify(bumped));
   check('…an animal never keeps a cheer waiting, and all of them stop when he leaves', !who.busy && who.after === 0);
   // the dog: with a recording that's still on its way, he says nothing yet, then says it
   // as soon as it's in; and at the finish, where he has none, he barks

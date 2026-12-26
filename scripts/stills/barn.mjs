@@ -23,7 +23,7 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   const programs = await page.evaluate(() => {
     document.getElementById('hint').style.setProperty('visibility', 'hidden');
     const g = window.__game, said = (g.heard = []), animal = g.sfx.animal.bind(g.sfx);
-    g.sfx.animal = (kind, how) => { said.push(kind); return animal(kind, how); }; // note every call
+    g.sfx.animal = (kind, how) => { if (!kind.endsWith('-bump')) said.push(kind); return animal(kind, how); }; // note every call (but not what the other racers shout)
     return g.renderer.info.programs.length;
   });
   const adv = (sec) => page.evaluate((sec) => window.__game.advance(sec), sec);
@@ -67,7 +67,7 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
     boosts += n;
     await shot(name);
   }
-  check('both boosts came, from the walls and gates he went through', boosts === 2, `${boosts}`);
+  check('both boosts came', boosts === 2, `${boosts}`);
   await until("g.state === 'finish'", 9);
   check('every animal called to him on the way, each in its turn, and the farmer last', (await get('g.heard.filter((k) => k !== "rooster").join()')) === 'hen,hen,pig,pig,cow,cow,horse,farmer', await get('g.heard.join()'));
   // the party, a frame at a time, on the game's own clock: once the driver starts

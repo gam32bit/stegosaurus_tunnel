@@ -144,13 +144,13 @@ function tileGeo(shape) {
 }
 
 let shared = null;
-// Built lazily (needs a DOM canvas). One lit material per shape for the
-// creatures, plus an unlit additive "glow" version for the gates.
+// Built lazily (needs a DOM canvas). One lit material per shape for the creatures,
+// and a solid one.
 export function kit() {
   if (shared) return shared;
   const art = {}, geo = {};
   for (const k of Object.keys(SHAPES)) { art[k] = tileArt(k); geo[k] = tileGeo(k); }
-  const lit = {}, glow = {}, solid = {};
+  const lit = {}, solid = {};
   for (const k of Object.keys(SHAPES)) {
     lit[k] = new THREE.MeshLambertMaterial({
       map: art[k], transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -172,12 +172,8 @@ export function kit() {
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb * SOLID_PANE, diffuseColor.rgb, diffuseColor.a); diffuseColor.a = 1.0;'.replace('SOLID_PANE', SOLID_PANE.toFixed(2)))
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.34;');
     };
-    glow[k] = new THREE.MeshBasicMaterial({
-      map: art[k], transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-    });
   }
-  shared = { art, geo, lit, glow, solid };
+  shared = { art, geo, lit, solid };
   return shared;
 }
 

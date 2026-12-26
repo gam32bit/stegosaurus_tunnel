@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "smoke": "node scripts/smoke.mjs && node scripts/smoke-barn.mjs && node scripts/smoke-track.mjs",
+    "smoke": "node scripts/smoke.mjs && node scripts/smoke-barn.mjs && node scripts/smoke-track.mjs && node scripts/smoke-rivals.mjs",
     "check": "bash scripts/check.sh",
     "sounds": "node scripts/sounds.mjs"
   },

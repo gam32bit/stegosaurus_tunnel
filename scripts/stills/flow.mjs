@@ -260,7 +260,9 @@ await Promise.all([['upright', 412, 860], ['sideways', 860, 412]].filter(([w]) =
   await until("g.state === 'level'"); await adv(0.7);
   await page.click('.card[data-level="stego"]');
   await until("g.state === 'ready'", 5);
-  check('…and the blue train is the one at the start line', (await page.evaluate(() => [window.__game.vehicle, Object.values(window.__game.vehicles).filter((v) => v.group.visible).length].join())) === 'blue,1');
+  check('…and the blue train is the one at the start line', (await page.evaluate(() => { const g = window.__game, v = g.vehicles[g.vehicle]; return [g.vehicle, v.group.visible, v.group.position.distanceTo(g.rider.pos) < 0.01].join(); })) === 'blue,true,true');
+  const others = await page.evaluate(() => { const g = window.__game; return g.rivals.list.map((r) => ({ toy: r.toy.name, who: r.who.name, seated: r.who.vehicle === r.toy, seen: r.toy.group.visible && r.who.group.visible, ahead: r.s - g.rider.s })); });
+  check('…with the other three beside it, driven by the three who aren’t driving his', others.length === 3 && new Set(['blue', ...others.map((o) => o.toy)]).size === 4 && new Set([await page.evaluate(() => window.__game.driver.name), ...others.map((o) => o.who)]).size === 4 && others.every((o) => o.seated && o.seen && o.ahead > 2 && o.ahead < 9), others.map((o) => `${o.who} in ${o.toy}, ${o.ahead.toFixed(1)} m ahead`).join('; '));
   await race();
   await page.click('#pickwho');
   check('the driver button goes to the drivers', (await state()) === 'who');

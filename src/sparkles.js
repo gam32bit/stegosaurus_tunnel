@@ -86,6 +86,15 @@ export class Sparkles {
     }
   }
 
+  // a bump: a quick pop of stars, outward in every direction (bam!)
+  pop(pos) {
+    for (let i = 0; i < 9; i++) {
+      const color = i % 3 ? YELLOW : 0xffffff, a = (i / 9) * Math.PI * 2 + Math.random();
+      const p = this._spawn(pos, ZERO, color, 0.3 + Math.random() * 0.25, 0.35 + Math.random() * 0.2);
+      p.vel.set(Math.cos(a) * 4, 2 + Math.random() * 3, Math.sin(a) * 4);
+    }
+  }
+
   // steady rainbow stream while turbo is held; k 0..1 scales the density
   trail(pos, back, dt, k) {
     this._acc += dt * this.trailRate * k;

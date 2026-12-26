@@ -594,7 +594,8 @@ export function layoutStego(track, cfg) {
   }
 
   // ---- legs: columns of squares standing on the ground (straight up in the
-  // world, not tipped with the slope), a white toe poking out the front ------
+  // world, not tipped with the slope), with white toes. The road runs from his
+  // mouth to his tail, so toward his head is back along it ------------------------
   const legCol = colorPicker(seeded(14), BODY);
   const W = plan.legWide / T, L = plan.legLong / T; // in tiles
   for (const leg of plan.legs) {
@@ -612,8 +613,8 @@ export function layoutStego(track, cfg) {
       for (let u = 0; u < W; u++) { front.sq(u, k, col); back.sq(u, k, col); }
       for (const P of sides) for (let u = 0; u < L; u++) P.sq(u, k, col);
     }
-    const toes = tiler.panel(nd, frameOf(v3(-hw, 0.03, hl), ACROSS, ALONG), leg.s);
-    for (let u = 0; u < W; u++) toes.tri(u, 0, TILE.white); // a toe poking out in front of each column
+    const toes = tiler.panel(nd, frameOf(v3(-hw, 0.03, -hl), ACROSS, v3(0, 0, -1)), leg.s);
+    for (let u = 0; u < W; u++) toes.tri(u, 0, TILE.white); // a toe poking out in front of each column, toward his head
   }
 
   // ---- the tail's spikes: slim pyramids of three white spires, a pair on
@@ -667,7 +668,7 @@ export function buildStego(scene, track, cfg) {
   for (const set of solid) set.material = kit().solid[set.shape];
   for (const set of sets) set.build(scene);
 
-  // ---- life: breathing, plus glow waves for checkpoints and the boost ----
+  // ---- life: breathing, plus glow waves for the walls and the boost ----
   const glow = new Glow(sets, m.mouth, m.bodyEnd);
   // the tail wag: the last stretch of tail (and its spikes and plates, which
   // stand on it) swishes side to side, most at the tip. Two kinds: the happy

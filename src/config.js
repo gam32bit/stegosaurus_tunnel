@@ -36,7 +36,7 @@ export const CFG = {
   laneSlip: 0.5,            // …and never more than this share of his speed forward, so at a
                             // crawl he can't go sideways (and standing still, not at all)
   // How far he can weave from side to side is each level's own: `weave`, in stego, barn
-  // and oval below. (Walls, gates and fences cut it down by themselves: see rider.js.)
+  // and oval below. (Walls and fences cut it down by themselves: see rider.js.)
 
   // ---- BOOST: its own timed mode. While it runs, BOTH the cruise speed and
   // the most a tap can add are raised, so tapping can never cancel it — the
@@ -66,22 +66,49 @@ export const CFG = {
   // ---- the course: everything is measured in distance along the track.
   // The car starts outside the open mouth; the finish is just past the tail.
   course: {
-    // checkpoints in order; they alternate gate / wall, starting with a gate.
-    // A pad appears after every 3rd one, `padLead` ahead of it.
-    // (they sit where they do because of the creature's shape: the first
-    // three climb the back, so the first boost blasts over the top and down
-    // into the coil; the last three spiral down the tail, so the second boost
-    // shoots him out of the uncurling tip to the finish)
+    // walls: the walls of tiles he smashes through. pads: the rainbow boost pads.
+    // (they sit where they do because of the creature's shape: the first boost
+    // blasts him over the top of the back and down into the coil; the second
+    // shoots him out of the uncurling tip of the tail to the finish)
     // (the sizes bigger and biggest, below, move them to fit their own shape)
-    checkpoints: [46, 84, 122, 300, 450, 600],
-    padLead: 36,
+    walls: [84, 300, 600],
+    pads: [158, 636],
+    padSeen: 35,            // each pad pops up out of the road when he's this far from it (m)
     wallHitSpeed: 0,        // walls burst at any speed (he can't miss or fail)
     smashShake: 0.22,       // camera shake strength when a wall bursts
+  },
+
+  // ---- THE OTHER RACERS: the vehicles and drivers he didn't pick. They race him on every
+  // level, making it up as they go (rivals.js says how), and when he bumps into one it
+  // goes spinning away, or flying through the air, and crashes. It never slows him down.
+  rivals: {
+    count: { stego: 3, barn: 3, oval: 3 }, // how many on each level (0 to 3)
+    rollIn: 2,              // seconds they take to drive up to the start line, during the 3, 2, 1
+    most: 19,               // never further in front of him than this (m); they wait if he stops
+    behind: 11,             // …and never further behind (that's out of sight), so they're soon back
+    lead: [6, 11],          // how far in front they like to get (m, from … to: each time different)
+    leadTime: [0.2, 1.2],   // how long they weave about there (seconds) before they slow down
+    catchUp: 15,            // how much faster than him they go to get past (m/s)
+    dawdle: 0.5,           // how fast they go when they slow down in front of him (1 = as fast as him; lower = easier to hit)
+    inHisWay: 0.8,          // how often they slow down right in his way (1 = always, so he needs no steering at all)
+    bumpEvery: 2.5,         // if he hasn't bumped anyone for this long (s), the next one is always in his way
+    weaveTime: [0.7, 1.9],  // seconds between one swerve and the next
+    slide: 6,               // the quickest they go sideways (m/s)
+    berth: 2.15,            // how far to one side of him they pass (m)
+    wallRoom: 2.2,          // they stop this far short of a wall that's still standing (m), till he smashes it or knocks one of them through it
+    lastStretch: 55,        // this far from the finish they let him go by (m)
+    reach: 0.3,             // how near counts as a bump (m from side to side; bigger = easier to hit)
+    fly: 0.65,              // how often a bump from behind sends one into the air (the rest spin away)
+    toss: 10,               // how hard it's thrown up (more = higher; the barn's floors keep it lower there)
+    spin: 15,               // how fast one spins round (radians/s)
+    downFor: 1.9,           // seconds from the bump till it's back on its wheels
+    shake: 0.13,            // how much a bump shakes the camera
   },
 
   // ---- the stegosaurus, and the ride through it (track.js draws the line)
   stego: {
     tile: 4,                // magnet-tile size
+    toss: 5.5,              // how high a bumped racer may fly (m)
     weave: 5.4,             // how far either side of the middle he can weave (m; the walls lean in, so
                             // his roof meets them at about 5: that's as far as he gets)
 
@@ -100,11 +127,11 @@ export const CFG = {
       // comes round beside the body, pointing back toward the head; ~2,100 tiles,
       // a 20 s ride (it was 25 s with two loops)
       bigger: { across: 3, height: 24, climb: 165, tailLoops: 1.5, coilTight: 22, coilLoose: 46, firstDrop: 8, backLegs: 0.74, plates: 29,
-        checkpoints: [50, 88, 126, 256, 330, 404] },
+        walls: [88, 256, 404], pads: [162, 440] },
       // biggest: as bigger, with three loops: the back has to rise half as high
       // again to fit them; ~3,600 tiles, a 39 s ride
       biggest: { across: 3, height: 36, climb: 240, tailLoops: 3, coilTight: 20, coilLoose: 68, firstDrop: 8, backLegs: 0.74, plates: 29,
-        checkpoints: [54, 128, 201, 400, 621, 842] },
+        walls: [128, 400, 842], pads: [237, 878] },
     },
     // what those numbers mean:
     //   across     how many tiles make each wall of the tunnel, and its floor
@@ -120,8 +147,8 @@ export const CFG = {
     //              hips, and less after)
     //   backLegs   where the back legs stand, from the bottom of the climb (0) to
     //              the hips (1), clear of the coil's widest loop
-    //   checkpoints  (if given) where the gates and walls go instead of course's:
-    //              each boost pad still lands as far before the top of the back,
+    //   walls, pads  (if given) where the walls and the boost pads go instead of
+    //              course's: each pad still lands as far before the top of the back,
     //              and before the tail uncurls, as at big
     //   plates     the tallest plate wanted over the hips (m): the biggest that fits
     //              is used. Up to big: triangle 3.5 · diamond 6.9 · hexagon 10.4 ·
@@ -175,6 +202,7 @@ export const CFG = {
   // next, and comes out of the big doors in the barn's side.
   barn: {
     tile: 4,                // magnet-tile size (as the stegosaurus's)
+    toss: 3.6,              // how high a bumped racer may fly (m; the next floor up is only 8 above the road)
     weave: 3.4,             // how far either side of the middle he can weave (m; the road's edge is at 4,
                             // and his wheels get right to it)
     wide: 16, long: 28,     // the barn, in tiles
@@ -198,12 +226,11 @@ export const CFG = {
     bendEase: 8,            // how gently each bend starts and ends (m)
     drops: [149, 255, 357], // where the road starts down to the next floor (m past the window)…
     dropLength: 42,         // …and how long each way down is (shorter = steeper)
-    // where the gates and walls go (as course.checkpoints), and the boost pads. The
-    // first boost comes early on the ramp, right before the first wall: it shoots him
+    // where the walls he smashes and the boost pads go. The first boost comes early on the ramp, right before the first wall: it shoots him
     // through that, up the rest of the ramp, and he CRASHES in through the window (the
     // wall at 126 is the window). The second comes just as he's gone past the horse on
     // the ground floor, and takes him out of the doors
-    checkpoints: [30, 68, 90, 126, 322, 424],
+    walls: [68, 126, 424],
     pads: [48, 534],
     runway: 10,             // the finish line is this far outside the doors (m)
     // colors, by name (see bodyColors above): the walls and roof are the ones in
@@ -221,15 +248,15 @@ export const CFG = {
   // draws the line, creatures/oval.js builds it, race.js runs the horses)
   oval: {
     tile: 4,                // magnet-tile size (as the others')
+    toss: 5.5,              // how high a bumped racer may fly (m)
     weave: 7.05,            // how far either side of the middle he can weave (m; the road's edge is at 8,
                             // and his wheels get nearly to it)
     long: 98, wide: 58,     // the ellipse: from its middle to its far ends, and to its sides (m)
     straight: 40,           // the straight bit in the middle of each long side (m)
     line: 12,               // the start-and-finish line is this far in front of where he waits (m)
     across: 4,              // how many tiles wide the road is
-    // where the gates and walls go (as course.checkpoints), and the boost pads. The
-    // second boost takes him past the last horse and over the line
-    checkpoints: [72, 114, 156, 286, 354, 422],
+    // where the walls he smashes and the boost pads go. The second boost takes him past the last horse and over the line
+    walls: [114, 286, 422],
     pads: [194, 464],
     fenceSplay: 60,         // how far the fence of triangles leans out (degrees)
     statue: { x: -19, z: 100, yaw: 135 }, // the tile horse on its stand: where (m left of and past the start), and
@@ -288,7 +315,7 @@ export const CFG = {
     fogStart: 60, fogEnd: 420 },
 
   // ---- what's behind each level (scenery.js draws it). Any color can be changed here. The
-  // skies are dusky on purpose: the gates and the see-through tiles would fade away in
+  // skies are dusky on purpose: the see-through tiles would fade away in
   // front of a bright one. For each: haze = what everything far off fades into, just above
   // the horizon; low, mid, top = the sky from there up; floor = the ground
   scenery: {
@@ -349,6 +376,7 @@ export const CFG = {
   sound: {
     tapLength: 1.0,         // seconds one tap's sound lasts: the car's rev, the train's big chuff
     songVolume: 0.4,        // how loud the red toy train's song plays from the train's first tap to the finish line (0 = off, 1 = as loud as a voice)
+    bumpVolume: 0.6,        // how loud it is when he bumps into another racer, and when it comes down with a crash
     crashVolume: 0.9,       // how loud the crash is when a wall bursts, and the boom that shows the level
   },
 
@@ -495,7 +523,7 @@ export const CFG = {
   const st = CFG.stego;
   const asked = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('size') : null;
   st.size = asked && st.sizes[asked] ? asked : st.size;
-  const { checkpoints, ...rest } = st.sizes[st.size];
+  const { walls, pads, ...rest } = st.sizes[st.size];
   Object.assign(st, rest);
-  if (checkpoints) CFG.course.checkpoints = checkpoints;
+  if (walls) Object.assign(CFG.course, { walls, pads });
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 // One smooth centerline from the start line (in front of the creature's open
 // mouth) up the creature's back, round and down its coiled tail, and out past
-// the tip. Everything — the car, the camera, every tile, every checkpoint — is
+// the tip. Everything — the car, the camera, every tile, every wall — is
 // placed by DISTANCE ALONG IT (s), so nothing can ever be off the track.
 //
 // The line is grown from two profiles: how sharply it turns at each s

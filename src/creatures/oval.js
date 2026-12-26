@@ -30,7 +30,7 @@ export const CLEAR = 2.8;                         // the fence leans out this fa
 const POST = 3, BEAM = 2;                         // the arch: how tall its posts are, and its beam (tiles)
 const clamp = THREE.MathUtils.clamp;
 
-// The road's cross-section, for the rider and the checkpoints: wide and open.
+// The road's cross-section, for the rider and the walls: wide and open.
 export function ovalShape(cfg) {
   const o = cfg.oval, T = o.tile, b = (o.across * T) / 2;
   return {
@@ -41,12 +41,6 @@ export function ovalShape(cfg) {
       for (let j = 0; j < n; j++) tiles.push({ x: (j - (n - 1) / 2) * T, up: (S3 * T) / 3, down: false });
       for (let j = 0; j <= n; j++) tiles.push({ x: (j - n / 2) * T, up: (2 * S3 * T) / 3, down: true });
       return { tiles, lean: 0, y0: ROAD_Y + 0.03 };
-    },
-    gateTiles() { // a wide, low arch
-      const out = [], size = 1.25, x = b + 0.7, foot = 3.4, top = 7.6;
-      for (const side of [1, -1]) for (const y of [0.7, 2.1, 3.5]) out.push({ x: side * x, y, size });
-      for (let i = 1; i < 12; i++) { const a = (i / 12) * Math.PI; out.push({ x: x * Math.cos(a), y: foot + (top - foot) * Math.sin(a), roll: a, size }); }
-      return out;
     },
   };
 }
@@ -98,9 +92,9 @@ export function layoutOval(track, cfg) {
     }
   }
   // ---- the fence, along both edges ------------------------------------------------------
-  const rail = colorPicker(seeded(32)), splay = D(o.fenceSplay), checks = [...o.checkpoints];
+  const rail = colorPicker(seeded(32)), splay = D(o.fenceSplay), checks = [...o.walls];
   for (const side of [1, -1]) for (const { s, nd } of ring(side * b)) {
-    if (near(s, m.line, 5) || checks.some((c) => near(s, c, 2.6))) continue; // no fence through the arch, a gate or a wall
+    if (near(s, m.line, 5) || checks.some((c) => near(s, c, 2.6))) continue; // no fence through the arch or a wall
     tiler.panel(nd, frameOf(v3(0, ROAD_Y, -T / 2), ALONG, v3(side * Math.sin(splay), Math.cos(splay), 0)), s).tri(0, 0, rail());
   }
   // ---- the grass: large squares, and squares where one doesn't fit -----------------------
@@ -183,7 +177,7 @@ export function buildOval(scene, track, cfg) {
   for (const set of solid) set.material = kit().solid[set.shape];
   for (const set of sets) set.build(scene);
   const glow = new Glow(sets, m.mouth, m.bodyEnd);
-  const race = new Race(o.horses, { finish: m.finish, walls: o.checkpoints.filter((_, i) => i % 2), decel: cfg.finishDecel });
+  const race = new Race(o.horses, { finish: m.finish, walls: o.walls, decel: cfg.finishDecel });
 
   let head = { lift: 0, mouth: 1, shake: 0, rear: 0 }, standing = true, party = null, onCall = () => {};
   // how it's held. For the race track (see intro.js): lift = the horses look back at

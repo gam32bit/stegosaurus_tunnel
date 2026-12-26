@@ -20,7 +20,7 @@ await page.goto('http://localhost:5199/?freeze&v=car');
 await page.waitForFunction(() => window.__game);
 await page.evaluate(() => {
   document.getElementById('hint')?.remove();
-  for (const id of ['pips', 'restart']) document.getElementById(id)?.style.setProperty('display', 'none');
+  for (const id of ['restart']) document.getElementById(id)?.style.setProperty('display', 'none');
   window.__game.advance(0.1);
 });
 

@@ -28,7 +28,7 @@ await page.evaluate(() => document.getElementById('hint')?.remove());
 const P = await page.evaluate(() => { // where things are on the course (so this follows config.js)
   const g = window.__game, it = g.brain.items, m = g.track.marks;
   const of = (k) => it.filter((i) => i.kind === k).map((i) => i.s);
-  return { gate: of('gate'), wall: of('wall'), pad: of('pad'), bodyEnd: m.bodyEnd, mid: (m.mouth + m.bodyEnd) / 2 };
+  return { wall: of('wall'), pad: of('pad'), bodyEnd: m.bodyEnd, mid: (m.mouth + m.bodyEnd) / 2 };
 });
 
 // drive until a condition, tapping like a toddler; collect brain events
@@ -43,7 +43,7 @@ const drive = (until, extraSec = 0) => page.evaluate(([until, extraSec]) => {
   for (let i = 0; i < extraSec * 60; i++) step();
   g.render();
   const wallsStanding = [...g.course.walls.values()].filter((w) => !w.burst).length;
-  return { s: +g.rider.s.toFixed(1), speed: +g.rider.speed.toFixed(1), state: g.state, meter: g.brain.meter,
+  return { s: +g.rider.s.toFixed(1), speed: +g.rider.speed.toFixed(1), state: g.state, racers: g.rivals.list.length,
     boosts: g.boostCount ?? null, wallsStanding, steps: n };
 }, [until, extraSec]);
 
@@ -62,12 +62,11 @@ const banner = () => page.evaluate(() => {
   const el = document.getElementById('picked');
   return `"${el.textContent.trim().replace(/\s+/g, ' ')}" class="${el.className}"`;
 });
-const pipState = () => page.evaluate(() => [...document.querySelectorAll('#pips i')].map((el) => getComputedStyle(el).backgroundColor));
 
 // count events by wrapping course.trigger
 await page.evaluate(() => {
   const g = window.__game; const orig = g.course.trigger.bind(g.course);
-  g.counts = { gate: 0, wall: 0, reveal: 0, boost: 0 };
+  g.counts = { wall: 0, reveal: 0, boost: 0 };
   g.course.trigger = (ev, ...rest) => { g.counts[ev.type]++; return orig(ev, ...rest); };
 });
 const counts = () => page.evaluate(() => { const c = { ...window.__game.counts }; Object.keys(window.__game.counts).forEach((k) => (window.__game.counts[k] = 0)); return c; });
@@ -77,15 +76,14 @@ await page.screenshot({ path: `${out}/04-wall-ahead.png` });
 console.log('ride 1:', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8", 0.5)));
 console.log('  events', JSON.stringify(await counts()));
 await page.evaluate(() => window.__game.advance(3.5)); // the buttons pop in on the game's own clock
-await page.waitForTimeout(800); // real time: the pip drain is a page animation
+await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/09-finish.png` });
 console.log('  buttons shown:', await page.evaluate(() => document.getElementById('menu').classList.contains('show')));
-console.log('  pip colors after finish:', JSON.stringify(await pipState()));
 
 await page.click('#again');
 await page.waitForTimeout(700);
 // ride again plays the intro; drive() below taps through it (a tap skips it)
-console.log('after #again: state', await page.evaluate(() => window.__game.state), 'pips', JSON.stringify(await pipState()),
+console.log('after #again: state', await page.evaluate(() => window.__game.state),
   'buttons hidden', await page.evaluate(() => !document.getElementById('menu').classList.contains('show')));
 console.log('ride 2 at first wall:', JSON.stringify(await drive(`g.rider.s >= ${P.wall[0] - 10}`)));
 await page.screenshot({ path: `${out}/12-ride2-wall.png` });
@@ -123,7 +121,7 @@ console.log('ride 4 (train) mid:', JSON.stringify(await drive(`g.rider.s >= ${P.
 await page.click('#restart');
 await page.waitForTimeout(800);
 console.log('after #restart mid-ride: state', await page.evaluate(() => window.__game.state), 's', await page.evaluate(() => window.__game.rider.s),
-  'boostK', await page.evaluate(() => window.__game.rider.boostK), 'pips', JSON.stringify(await pipState()));
+  'boostK', await page.evaluate(() => window.__game.rider.boostK));
 console.log('ride 5 (train):', JSON.stringify(await drive("g.state === 'finish' && g.rider.speed < 0.8")), 'vehicle', await page.evaluate(() => window.__game.vehicle));
 console.log('  events', JSON.stringify(await counts()));
 await page.evaluate(() => window.__game.advance(4));

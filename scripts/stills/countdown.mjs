@@ -90,6 +90,17 @@ await Promise.all([['train', 412, 860, 'upright'], ['car', 860, 412, 'sideways']
   await page.evaluate((s) => window.__game.advance(s), c.beat * 0.6);
   check(`${who}: holding on through the red light sets off on green`, held.join() === 'count,0' && await page.evaluate(() => window.__game.state === 'ride'), held.join());
   await page.mouse.up();
+  // …and so does one that was down before the count even began, or a key held all along
+  for (const how of ['finger', 'key']) {
+    await page.evaluate(() => window.__game.advance(0.5));
+    if (how === 'finger') await page.mouse.down(); else await page.keyboard.down('ArrowUp');
+    await page.evaluate(() => { const g = window.__game; g.startOver(); g.advance(1); });
+    const red = await page.evaluate(() => [window.__game.state, window.__game.rider.s].join());
+    await page.evaluate(() => { const g = window.__game; let n = 0; while (g.state === 'count' && n++ < 600) g.advance(1 / 60, { render: false }); g.advance(1.5); });
+    const v = await page.evaluate(() => [window.__game.state, window.__game.rider.speed]);
+    check(`${who}: a ${how} held since before the count waits for green, then goes`, red === 'count,0' && v[0] === 'ride' && v[1] > 15, `${red}; ${v[1].toFixed(0)} m/s`);
+    if (how === 'finger') await page.mouse.up(); else await page.keyboard.up('ArrowUp');
+  }
   // mid-countdown, back to the pick screen: the light goes and never comes back by itself
   await page.evaluate(() => { const g = window.__game; g.startOver(); g.advance(1); g.toPick(); g.advance(4); });
   check(`${who}: the pick screen puts it away for good`, (await lit()) === 'away' && await page.evaluate(() => window.__game.state === 'pick'));

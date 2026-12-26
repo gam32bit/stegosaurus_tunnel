@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Light running through a creature's tiles: a flash round a gate or wall as he
+// Light running through a creature's tiles: a flash round a wall as he
 // goes through it, a rainbow on ahead of him in a boost, and a band of rainbow
 // running the length of the creature (the intro's, and the finish's). Every tile
 // knows how far along the track it is (tile.s); that's all this goes by — but the

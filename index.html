@@ -8,7 +8,7 @@
   <title>Stegosaurus Tunnel</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0e15; overscroll-behavior: none; }
-    body { touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+    body { touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
            font-family: "SF Pro Rounded", ui-rounded, -apple-system, "Segoe UI", Roboto, sans-serif; }
     canvas { display: block; }
     #hint {
@@ -18,17 +18,9 @@
       padding: 10px 18px; border-radius: 999px; pointer-events: none; white-space: nowrap;
       box-shadow: 0 3px 14px rgba(0,0,0,.4); transition: opacity .6s;
     }
-    /* three checkpoint pips, drawn like little magnet tiles */
-    #pips { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-            display: flex; gap: 12px; pointer-events: none; }
-    #pips i { width: 34px; height: 34px; border-radius: 6px; box-sizing: border-box;
-              border: 4px solid rgba(255,255,255,.35); background: rgba(255,255,255,.06);
-              transition: background .25s, border-color .25s, box-shadow .25s; }
-    #pips i.on { border-color: rgba(255,255,255,.95); animation: pop .45s ease-out; }
-    #pips.full i { animation: glow .5s ease-in-out infinite alternate; }
-    #pips.drain i { transition: background .6s, border-color .6s, box-shadow .6s; }
     @keyframes pop { 0% { transform: scale(1.8); } 60% { transform: scale(.9); } 100% { transform: scale(1); } }
-    @keyframes glow { from { transform: scale(1); filter: brightness(1); } to { transform: scale(1.15); filter: brightness(1.5); } }
+    #hint .keys { display: none; }
+    @media (hover: hover) and (pointer: fine) { #hint .touch { display: none; } #hint .keys { display: inline; } } /* (a computer) */
     /* the street light that starts the race: it swings down from the top of the
        screen, and the lit lamp holds the number (main.js, the countdown). Its
        size follows the screen's height, so the driver and the vehicle under it can
@@ -52,7 +44,6 @@
     .lamp.green.on { background: #25d366; box-shadow: 0 0 calc(var(--lamp) * .9) #25d366; }
     .lamp.green b { font-size: calc(var(--lamp) * .42); }
     @keyframes popagain { 0% { transform: scale(1.8); } 60% { transform: scale(.9); } 100% { transform: scale(1); } }
-    #light.show ~ #pips { visibility: hidden; } /* they share the top of the screen */
     .round { border: none; border-radius: 50%; padding: 0; cursor: pointer;
              background: rgba(255,255,255,.92); box-shadow: 0 3px 14px rgba(0,0,0,.4); }
     .round:active, .card:active { filter: brightness(.88); }
@@ -60,8 +51,8 @@
     #title, #zone, #levels { display: none; }
     body[data-mode="title"] #title, body[data-mode="who"] #zone, body[data-mode="pick"] #zone { display: block; }
     body[data-mode="level"] #levels { display: flex; }
-    #pips, #restart { visibility: hidden; }
-    body[data-mode="ride"] #pips, body[data-mode="ride"] #restart { visibility: visible; }
+    #restart { visibility: hidden; }
+    body[data-mode="ride"] #restart { visibility: visible; }
 
     /* the title: STEGO SAURUS TUNNEL in magnet tiles, a word to a row (the "rows" of
        STEGOSAURUS split in two so its letters can be big), and a big play button; the
@@ -162,9 +153,8 @@
   </style>
 </head>
 <body>
-  <div id="hint">tap tap tap to go! &nbsp;·&nbsp; tap a side to turn</div>
+  <div id="hint"><span class="touch">press and hold to go! &nbsp;·&nbsp; slide to steer</span><span class="keys">hold ↑ to go! &nbsp;·&nbsp; ← → to steer</span></div>
   <div id="light" aria-hidden="true"><div class="lamp red"><b></b></div><div class="lamp yellow"><b></b></div><div class="lamp green"><b></b></div></div>
-  <div id="pips"><i></i><i></i><i></i></div>
   <div id="ask" class="tiles" role="img"></div>
   <button id="title" aria-label="Play">
     <span id="name" class="tiles" aria-hidden="true"></span>

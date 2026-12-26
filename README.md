@@ -1,7 +1,8 @@
 # Stegosaurus Tunnel
 
-A tap-to-go racing game for a toddler: pick a driver and a toy car or train, and
-race through things built of magnetic tiles: in the stegosaurus's mouth and out its
+A press-and-hold racing game for a toddler: pick a driver and a toy car or train, and
+race the other three through things built of magnetic tiles, sending them flying when
+you bump into them: in the stegosaurus's mouth and out its
 tail; up a ramp into the top window of a four-storey barn and down through its
 floors, past the toy animals, to the doors at the bottom; or once round a race
 track against four toy horses. Built with three.js and Vite; plays in a phone browser.
@@ -33,7 +34,10 @@ The creature then comes alive (the camera circles it while it wags its tail, it
 roars, and it lowers its head to let him in; at the barn the animals call, the
 rooster on the roof crows, and the drawbridge comes down; at the race track the
 statue of a horse rears up and neighs, and the horses line up); a tap skips that. The driver walks
-up and hops in, a street light counts 3, 2, 1, and from green on, every tap drives.
+up and hops in, the other racers pull up, a street light counts 3, 2, 1, and from green
+on, holding a finger down (or the up arrow) drives; so does tapping. Which side of the
+screen it's on steers. Somebody else can do the steering: with ← and → while he holds ↑,
+or with a second finger on the phone.
 At the finish the driver jumps out and dances, and four buttons offer the same
 ride again, or another driver, vehicle or level. Extras while `npm run dev` is
 running:
@@ -51,7 +55,17 @@ running:
   `bigger`, is set by `size` in `src/config.js`). Combine with others:
   `?size=big&debug`
 
-The horses never win: they wait if he stops, and he passes the last of them just
+The other racers are the vehicles and drivers he didn't pick, on every level. Nothing they
+do is written down beforehand: they catch up with him, go by, weave about in front, and
+slow down, mostly right in his way, so he has somebody to bump into without steering. A
+bump sends one spinning off or up through the air, and down with a crash; a moment later
+it's back in the race. It never slows him down, they never get far ahead, and he always
+wins. They stop at a wall of tiles rather than break it; often he then knocks one of them
+through it, just ahead of him. How many there are, how often they get in his
+way, how high they fly and the rest are in `rivals` in `src/config.js`; how they think is
+in `src/rivals.js`.
+
+The horses never win either: they wait if he stops, and he passes the last of them just
 before the line. That's `oval.horses` in `src/config.js`.
 
 Behind each level is a simple painted scene: a jungle with volcanoes at sundown, farm
@@ -85,6 +99,12 @@ They have folders too, for more: `recordings/cow/`, `pig/`, `hen/`, `horse/`, `s
 `farmer/`, `rooster/`, `dog-start/` and `dog-end/`. One with several clips picks a
 different one each time.
 
+What each driver shouts when he bumps into them goes in `recordings/guy-bump/`,
+`baby-bump/`, `boy-bump/` and `dog-bump/`. A second or so is plenty, and a few different
+ones each keeps it fun: it's heard several times a race. Until then each has a made-up
+shout of its own. (The bonk of the bump itself is made up, and the crash as they land is
+`crash.mp3`, a bit higher; `bumpVolume` in `src/config.js` is how loud both are.)
+
 `boom.mp3` (from `references/boom.mp4`, cut by the same command) plays when the wall of
 tiles breaks to show the level you picked.
 
@@ -95,7 +115,7 @@ toy, run `python3 scripts/song.py red <video>` or `… yellow <video>` (needs ff
 numpy and scipy); the times it cuts at are at the top of that script.
 
 ## Checks
-`npm run smoke` tests the driving rules, the horse race, and how all three levels are built. `npm run check` runs those and everything
+`npm run smoke` tests the driving rules, the other racers, the horse race, and how all three levels are built. `npm run check` runs those and everything
 else in about two and a half minutes: it plays the whole game through its real buttons in a
 hidden browser, on a phone held upright and on its side, and saves a still of
 every screen. (It borrows Playwright and its browser from the sister project,

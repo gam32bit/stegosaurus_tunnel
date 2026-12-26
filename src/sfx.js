@@ -10,7 +10,7 @@
 // leveled mp3s and writes public/sounds/clips.json, which is read at the
 // first tap and added here. (A name listed here directly also works.)
 export const CLIP_GROUPS = {
-  cheer: [],     // after each gate or wall
+  cheer: [],     // after each wall
   boost: [],     // driving onto the rainbow pad
   roar: [],      // the creature: the intro's roar, and the happy one at the finish
   finish: [],    // out of the tail ("you did it!")
@@ -20,6 +20,8 @@ export const CLIP_GROUPS = {
   cow: [], pig: [], horse: [], hen: [], farmer: [], rooster: [], statue: [],
   // the dog's lines, when he's picked and at the finish (the other drivers' are below)
   'dog-start': [], 'dog-end': [],
+  // what each driver shouts when he bumps into them, and off they go
+  'guy-bump': [], 'baby-bump': [], 'boy-bump': [], 'dog-bump': [],
 };
 export const CLIP_GAIN = 0.9;
 
@@ -48,6 +50,7 @@ export class Sfx {
     this.tapLength = opts.tapLength ?? 1.0; // seconds a tap's rev / chuff lasts (config.js: sound)
     this.songVolume = opts.songVolume ?? 0.4;
     this.crashVolume = opts.crashVolume ?? 0.9;
+    this.bumpVolume = opts.bumpVolume ?? 0.6;
     this.songWanted = null; // the train that's racing, if its song should be playing
     this.song = null;        // { src, g } while it plays
     this.ctx = null;
@@ -572,42 +575,45 @@ export class Sfx {
     o.stop(t + 0.85); vib.stop(t + 0.85);
   }
 
-  // gate: four rising bell notes (vroom's arrival chime)
-  chime() {
-    if (!this._ensure()) return;
-    const t0 = this.ctx.currentTime;
-    [523, 659, 784, 1047].forEach((f, i) => {
-      this._tone('triangle', f, f, t0 + i * 0.09, 0.55, 0.13);
-      this._tone('sine', f * 2, f * 2, t0 + i * 0.09, 0.4, 0.04);
-    });
-  }
-
   // bursting through a wall. (It doesn't take turns with the voices, so it never
   // makes the cheer that follows wait.)
   crash() { this._smash(this.clips.get(CRASH)); }
   // the wall that breaks to show the level he picked
   boom() { this._smash(this.clips.get(BOOM) ?? this.clips.get(CRASH)); }
 
-  _smash(buf) {
+  // he's bumped into another racer: a rubbery "bonk!", and up goes a whistle as it flies off…
+  bump(flying = false) {
     if (!this._ensure()) return;
-    if (!buf) { this.clatter(); return; }
+    const t = this.ctx.currentTime, k = 0.9 + Math.random() * 0.25, a = this.bumpVolume;
+    this._tone('sine', 340 * k, 110 * k, t, 0.22, 0.75 * a);
+    this._tone('square', 510 * k, 190 * k, t, 0.1, 0.14 * a);
+    this._noise(t, 0.09, 0.55 * a, 'lowpass', 1400);
+    if (flying) this._tone('sine', 520 * k, 1700 * k, t + 0.08, 0.5, 0.13 * a);
+  }
+  // …and down it comes: the crash, smaller and a bit higher than a wall's
+  tumble() { this._smash(this.clips.get(CRASH), this.bumpVolume, 1.3 + Math.random() * 0.25); }
+
+  _smash(buf, volume = this.crashVolume, pitch = 1) {
+    if (!this._ensure()) return;
+    if (!buf) { this.clatter(volume / this.crashVolume); return; }
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const g = this.ctx.createGain();
-    g.gain.value = this.crashVolume;
+    g.gain.value = volume;
+    src.playbackRate.value = pitch;
     src.connect(g);
     g.connect(this.ctx.destination);
     src.start();
   }
 
   // the crash's stand-in: a clattering cascade of plastic tiles snapping and skittering
-  clatter() {
+  clatter(k = 1) {
     if (!this._ensure()) return;
     const t0 = this.ctx.currentTime;
-    this._noise(t0, 0.18, 0.5, 'bandpass', 900, 0.8); // the big hit
+    this._noise(t0, 0.18, 0.5 * k, 'bandpass', 900, 0.8); // the big hit
     for (let i = 0; i < 14; i++) {
       const t = t0 + 0.03 + Math.pow(i / 14, 1.4) * 0.75 + Math.random() * 0.03;
-      const amp = 0.32 * (1 - i / 16);
+      const amp = 0.32 * (1 - i / 16) * k;
       this._noise(t, 0.05, amp, 'bandpass', 2200 + Math.random() * 2600, 2.5);
       this._tone('triangle', 1800 + Math.random() * 1600, 1500, t, 0.06, amp * 0.25);
     }
@@ -683,6 +689,10 @@ export class Sfx {
     lfo.stop(t + dur + 0.05);
     this._noise(t, dur, 0.12, 'lowpass', 700, 1, null, bus);
   }
+
+  // what a driver shouts as he bumps into them: a recording (<who>-bump), or the made-up one.
+  // Like the animals below, it never makes a cheer wait
+  yell(who) { return this.animal(`${who}-bump`); }
 
   // ---- the farm: the barn's animals and farmer, and the race track's horses ----
   // One calls: a recording if there is one (public/sounds/cow-….mp3 and so on),
@@ -769,6 +779,14 @@ export class Sfx {
       for (const at of barks) { cry(at, [[0, 210], [0.06, 430], [0.2, 170]], 1, [[520, 1.8, 1], [1250, 3, 0.6]], { trem: [55, 0.35], soft: 0.012 }); this._noise(t + at, 0.09, 0.14, 'bandpass', 800, 1.5, null, out); }
       return barks.at(-1) + 0.2;
     }
+    if (kind === 'dog-bump') { // "yipe yipe yipe!"
+      for (const at of [0, 0.19, 0.38]) cry(at, [[0, 620], [0.05, 1250], [0.15, 700]], 0.8, [[1100, 1.8, 1], [2400, 3, 0.5]], { soft: 0.012 });
+      return 0.54;
+    }
+    // "whoa-oa-oa!": deep from the man in green, high from the baby
+    if (kind === 'guy-bump') return cry(0, [[0, 190], [0.18, 330], [0.45, 290], [0.85, 130]], 0.8, [[620, 2, 1], [1100, 3, 0.6]], { vib: [8, 90], soft: 0.03 });
+    if (kind === 'boy-bump') return cry(0, [[0, 330], [0.15, 560], [0.4, 500], [0.75, 250]], 0.8, [[800, 2, 1], [1500, 3, 0.6]], { vib: [9, 100], soft: 0.03 });
+    if (kind === 'baby-bump') return cry(0, [[0, 560], [0.2, 1000], [0.4, 900], [0.7, 1150]], 0.7, [[1100, 1.8, 1], [2600, 3, 0.5]], { vib: [10, 120], soft: 0.03 }); // "wheeee!"
     if (kind === 'horse' || kind === 'statue') { // "neigh-eh-eh-eh", and a snort
       const end = cry(0, [[0, 620], [0.25, 1150], [0.7, 980], [1.5, 420]], 0.6, [[1300, 1.8, 1], [2700, 3, 0.5]], { trem: [12, 0.7], vib: [12, 160], soft: 0.08 });
       this._noise(t + end + 0.05, 0.3, 0.16, 'lowpass', 900, 1, null, out);

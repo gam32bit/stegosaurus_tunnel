@@ -16,7 +16,7 @@ import * as THREE from 'three';
 // How far the vehicle may weave either side of center on this level. A tunnel narrows
 // toward the top, so every height on the vehicle's outline is checked:
 // profile = [[height, half-width], …]; shape.clear = how much to keep off the
-// walls (the gates' tiles stick out of them). The answer is the level's wish
+// walls. The answer is the level's wish
 // (config: weave) or the tightest fit, whichever is smaller.
 export function laneLimit(shape, profile, wish) {
   let fit = Infinity;

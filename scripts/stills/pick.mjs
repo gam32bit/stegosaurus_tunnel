@@ -48,12 +48,12 @@ const go = (target, extra = 0) => page.evaluate(([target, extra]) => {
 const P = await page.evaluate(() => { // where things are on the course (so stills follow config.js)
   const g = window.__game, it = g.brain.items, m = g.track.marks;
   const of = (k) => it.filter((i) => i.kind === k).map((i) => i.s);
-  return { gate: of('gate'), wall: of('wall'), pad: of('pad'), bodyEnd: m.bodyEnd, mid: (m.mouth + m.bodyEnd) / 2 };
+  return { wall: of('wall'), pad: of('pad'), bodyEnd: m.bodyEnd, mid: (m.mouth + m.bodyEnd) / 2 };
 });
 await go(8);
 await shot('t01-train-start');
-await go(P.gate[0] - 10);
-await shot('t02-gate-ahead');
+await go(P.wall[0] - 10);
+await shot('t02-wall-ahead');
 await go(P.wall[0], 0.25);
 await shot('t03-wall-smash');
 await go(P.pad[0] - 14);

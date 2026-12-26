@@ -1,7 +1,7 @@
 // Logic smoke test — no browser needed. Drives the real track, rider and
-// checkpoint rules through thousands of simulated toddler taps and checks the
+// walls' and pads' rules through thousands of simulated toddler taps and checks the
 // promises the game makes: he can't leave the tunnel, tapping can never cut a
-// boost short, the checkpoints alternate and pay out boosts, every ride ends.
+// boost short, the walls and boost pads come when they should, every ride ends.
 import { CFG } from '../src/config.js';
 import { stegoTrack } from '../src/track.js';
 import * as THREE from 'three';
@@ -334,7 +334,7 @@ for (const v of VEHICLES) {
   check(`${v.name}: 40 toddler rides never weave past the walls`, worstLane <= maxLane + 1e-9, `widest ${worstLane.toFixed(3)} of ±${maxLane.toFixed(3)}`);
   check(`${v.name}: camera stays inside the tunnel`, worstCam < -0.3, `closest ${(-worstCam).toFixed(2)} m from a wall`);
   check(`${v.name}: every ride reaches the tail`, unfinished === 0, `${unfinished} unfinished`);
-  check(`${v.name}: every ride earns both boosts`, boostsOk);
+  check(`${v.name}: every ride gets both boosts`, boostsOk);
   console.log(`      ${v.name} ride time for a tapping toddler: ${fastest.toFixed(0)}–${slowest.toFixed(0)} s`);
 }
 
@@ -387,27 +387,19 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
     `crossed at ${crossing.toFixed(0)} m/s, stopped ${(r.s - m.finish).toFixed(0)} m past the line of ${(m.end - m.finish).toFixed(0)}`);
 }
 
-// ---- checkpoints -------------------------------------------------------------
+// ---- walls and pads ------------------------------------------------------------
 {
-  const items = planCourse(CFG);
-  const cps = items.filter((i) => i.kind !== 'pad');
-  check('checkpoints alternate gate, wall, gate…', cps.every((c, i) => c.kind === (i % 2 ? 'wall' : 'gate')),
-    cps.map((c) => c.kind[0]).join(''));
-  const pads = items.filter((i) => i.kind === 'pad');
-  check('a pad follows every third checkpoint', pads.length === Math.floor(cps.length / 3));
-  let padsOk = true;
-  for (const p of pads) {
-    const before = cps.filter((c) => c.s < p.s).length;
-    const next = cps.find((c) => c.s > p.s);
-    if (before % 3 !== 0 || (next && next.s - p.s < 30)) padsOk = false;
-  }
-  check('each pad sits after its 3rd checkpoint, clear of the next', padsOk);
+  const items = planCourse(CFG), walls = items.filter((i) => i.kind === 'wall'), pads = items.filter((i) => i.kind === 'pad');
+  check('three walls to smash and two boost pads', walls.length === 3 && pads.length === 2 && items.length === 5, items.map((i) => `${i.kind} ${i.s}`).join(', '));
+  check('…and after each pad, the road is clear for a moment', pads.every((p) => walls.every((w) => w.s < p.s || w.s - p.s >= 30)));
   check('everything is inside the body', items.every((i) => i.s > m.mouth + 10 && i.s < m.bodyEnd - 10));
-
-  const brain = new CourseBrain(items);
-  const seen = [];
-  for (let s = 0; s < m.end; s += 0.5) for (const ev of brain.update(s)) seen.push(ev.type[0] + (ev.meter ?? ''));
-  check('the rules pay out in order', seen.join(' ') === 'g1 w2 g3 r b w1 g2 w3 r b', seen.join(' '));
+  const brain = new CourseBrain(items, CFG.course.padSeen), seen = [], at = {};
+  for (let s = 0; s < m.end; s += 0.5) for (const ev of brain.update(s)) { seen.push(ev.type); if (ev.type === 'reveal') at[ev.item.s] = s; }
+  check('each pad pops up ahead of him, and then boosts him: nothing to earn', seen.join(' ') === 'wall reveal boost wall wall reveal boost', seen.join(' '));
+  check('…far enough off to be seen coming', pads.every((p) => p.s - at[p.s] >= CFG.course.padSeen - 1), pads.map((p) => `${p.s - at[p.s]} m`).join(', '));
+  brain.reset();
+  const first = brain.wallAhead(0), ev = brain.smash(first);
+  check('a racer he knocks through a wall smashes it, once, and nothing else', ev.type === 'wall' && ev.item.s === walls[0].s && brain.smash(first) === null && brain.wallAhead(0) === walls[1].s && !brain.update(first + 1).some((e) => e.type === 'wall'));
 }
 
 // ---- the smash walls are real tiles too ----------------------------------------
@@ -428,7 +420,7 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
 
 // ---- the tail wag ----------------------------------------------------------------
 // The intro's big wag swings the end of the tail a long way: it must never
-// swing into the rest of him, and nothing in it may be a checkpoint (those
+// swing into the rest of him, and nothing in it may be a wall or a pad (those
 // stand still while the tail moves).
 {
   const W = wagKinds(CFG).intro, plan = stegoPlan(track, CFG), from = m.bodyEnd - W.length;
@@ -451,7 +443,7 @@ for (const [every, hold] of [[1, true], [3, true], [7, false], [20, true]]) {
     }
   }
   check('the wagging tail never hits the rest of him', worst > 0, `swings ${swing.toFixed(0)} m each way, closest ${worst.toFixed(1)} m (${at})`);
-  check('no gate, wall or pad stands in the part that wags', planCourse(CFG).every((i) => i.s < from), `wags from ${from.toFixed(0)} m on`);
+  check('no wall or pad stands in the part that wags', planCourse(CFG).every((i) => i.s < from), `wags from ${from.toFixed(0)} m on`);
   check('the tail is still again before the ride', W.fall < CFG.intro.lower - 0.2, `settles in ${W.fall} s of the ${CFG.intro.lower} s the head takes to come down`);
 }
 

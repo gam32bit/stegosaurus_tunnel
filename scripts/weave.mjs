@@ -8,16 +8,14 @@
 //           middle, wherever the road is straight (degrees): it should only slide along with him
 //   shove   the hardest he's ever pushed sideways (m/s²): a slide that starts or stops dead is
 //           hundreds, and looks like a jerk
-//   gate    the least room it ever has to a gate's tiles (m), and which vehicle
 //   wide    how far off the middle it really got (as a share of its maxLane)
 import * as THREE from 'three';
 import { TunnelCam } from '../src/camera.js';
 import { Rider } from '../src/rider.js';
 import { Controls } from '../src/controls.js';
-import { gateTiles } from '../src/checkpoints.js';
 
 export function weave({ track, items, shape, cam, cfg, vehicles }) {
-  const DT = 1 / 60, out = { edge: 0, edgeAt: '', turn: 0, swing: 0, shove: 0, gate: Infinity, gateBy: '', wide: Infinity }, p = new THREE.Vector3(), box = new THREE.Object3D();
+  const DT = 1 / 60, out = { edge: 0, edgeAt: '', turn: 0, swing: 0, shove: 0, wide: Infinity }, p = new THREE.Vector3(), box = new THREE.Object3D();
   box.rotation.order = 'YXZ';
   const pads = items.filter((i) => i.kind === 'pad').map((i) => i.s);
   for (const v of vehicles) {
@@ -56,13 +54,6 @@ export function weave({ track, items, shape, cam, cfg, vehicles }) {
       }
     }
     out.wide = Math.min(out.wide, wide / v.maxLane);
-    // a gate's tiles are squares standing across the road: how close does its outline come, as far over as it goes?
-    for (const g of shape.gateTiles?.() ?? gateTiles(shape)) for (const [h, hw] of v.profile) for (const side of [1, -1]) for (let k = 0; k <= 1; k += 0.1) {
-      const dx = side * (v.maxLane + hw) * k - (g.x ?? 0), dy = h - g.y, a = g.roll ?? 0, half = (g.size ?? 1) / 2;
-      const u = Math.abs(dx * Math.cos(a) + dy * Math.sin(a)) - half, w = Math.abs(-dx * Math.sin(a) + dy * Math.cos(a)) - half;
-      const d = u > 0 && w > 0 ? Math.hypot(u, w) : Math.max(u, w);
-      if (d < out.gate) { out.gate = d; out.gateBy = v.name; }
-    }
   }
   return out;
 }
@@ -103,7 +94,6 @@ export function checkWeave(check, level) {
   check('…it really gets right across', w.wide > 0.9, `${(100 * w.wide).toFixed(0)}% of its room`);
   check('…always facing straight down the road, and the view never swings round either', w.turn < 0.5 && w.straights > 100 && w.swing < 0.5, `nose at most ${w.turn.toFixed(1)}° round, view ${w.swing.toFixed(1)}° (${w.straights} looks)`);
   check('…and slides smoothly: never starts, stops or turns back with a jerk', w.shove < 45, `pushed sideways at most ${w.shove.toFixed(0)} m/s²`);
-  check('…and never touches a gate', w.gate > 0.02, `${w.gate.toFixed(2)} m to spare (${w.gateBy})`);
   // from the widest bit of him to the edge of the road, or in a tunnel to the wall
   const gap = Math.max(...level.vehicles.map((v) => Math.min(...v.profile.map(([h, hw]) => level.shape.halfWidthAt(h) - hw - v.maxLane))));
   check('…he can go right to the edge of the road, whatever he drives', gap < 0.45, `within ${gap.toFixed(2)} m of it`);

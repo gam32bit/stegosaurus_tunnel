@@ -1,7 +1,7 @@
 // Turns voice memos into the game's sounds:  npm run sounds
 //
 // Put each memo in the folder for the moment it belongs to:
-//   recordings/cheer/    after each gate or wall        ("Go Dylan!", "Woo-hoo!")
+//   recordings/cheer/    after each wall                ("Go Dylan!", "Woo-hoo!")
 //   recordings/boost/    onto the rainbow pad           ("Go go go!", "Zoooom!")
 //   recordings/roar/     the creature's roars (the intro, and a happy one at the finish)
 //   recordings/finish/   out of the tail                ("You did it!")
@@ -13,6 +13,10 @@
 // and for the dog, when he's the driver:
 //   recordings/dog-start/   when he's picked
 //   recordings/dog-end/     when he's jumped out at the finish
+// and for each driver, when they're one of the other racers and he bumps into them:
+//   recordings/guy-bump/  baby-bump/  boy-bump/  dog-bump/     ("Whoooa!", "Hey!")
+//                        short is best: up to a second or two. Several each is better
+//                        still: the game picks one at random, never the same one twice running
 // (or start the file's name with the moment instead: "cheer go dylan.m4a").
 //
 // Each memo becomes one clip — or, if it has several takes with pauses
@@ -36,7 +40,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const ANIMALS = ['cow', 'pig', 'hen', 'horse', 'statue', 'farmer', 'rooster'];
-const GROUPS = ['cheer', 'boost', 'roar', 'finish', ...ANIMALS, 'dog-start', 'dog-end'];
+const GROUPS = ['cheer', 'boost', 'roar', 'finish', ...ANIMALS, 'dog-start', 'dog-end', 'guy-bump', 'baby-bump', 'boy-bump', 'dog-bump'];
 const VIDEOS = { // clip: the video in references/ it's cut from
   'guy-start': 'guy_start.mp4', 'guy-end': 'guuy_end.mp4',
   'baby-start': 'baby_start.mp4', 'baby-end': 'baby_finish.mp4',
@@ -152,7 +156,7 @@ for (const rel of memos) {
     made.push(file);
     console.log(`made  ${file}.mp3  ${dur.toFixed(1)} s  (from ${rel}${parts.length > 1 ? `, take ${i + 1} of ${parts.length}` : ''}; ` +
       `level ${v.mean.toFixed(1)} → ${after.mean.toFixed(1)} dB average, peak ${after.max.toFixed(1)} dB)` +
-      (dur > 4 && group !== 'roar' && !ANIMALS.includes(group) ? '  — long: no other voice plays until it ends' : ''));
+      (dur > 4 && group !== 'roar' && !ANIMALS.includes(group) && !group.endsWith('-bump') ? '  — long: no other voice plays until it ends' : ''));
   });
 }
 // the drivers' lines and the animals, each one video, one clip

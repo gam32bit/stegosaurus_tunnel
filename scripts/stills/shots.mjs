@@ -24,7 +24,7 @@ await page.waitForFunction(() => window.__game, null, { timeout: 30000 });
 const P = await page.evaluate(() => { // where things are on the course (so stills follow config.js)
   const g = window.__game, it = g.brain.items, m = g.track.marks;
   const of = (k) => it.filter((i) => i.kind === k).map((i) => i.s);
-  return { gate: of('gate'), wall: of('wall'), pad: of('pad'), bodyEnd: m.bodyEnd, mid: (m.mouth + m.bodyEnd) / 2 };
+  return { wall: of('wall'), pad: of('pad'), bodyEnd: m.bodyEnd, mid: (m.mouth + m.bodyEnd) / 2 };
 });
 
 const go = (target, extra = 0) => page.evaluate(([target, extra]) => {
@@ -36,15 +36,14 @@ const go = (target, extra = 0) => page.evaluate(([target, extra]) => {
   for (let i = 0; i < extra * 60; i++) step();
   g.render();
   const r = g.rider;
-  return `s=${r.s.toFixed(1)} v=${r.speed.toFixed(1)} boost=${r.boostK.toFixed(2)} lane=${r.lane.toFixed(2)} state=${g.state} pips=${g.brain.meter}`;
+  return `s=${r.s.toFixed(1)} v=${r.speed.toFixed(1)} boost=${r.boostK.toFixed(2)} lane=${r.lane.toFixed(2)} state=${g.state} racers=${g.rivals.list.map((r) => r.mode).join()}`;
 }, [target, extra]);
 const shot = async (name, info) => { await page.screenshot({ path: `${out}/${name}.png` }); console.log(name, info); };
 
 await page.evaluate(() => window.__game.advance(0.05));
 await shot('01-start', await go(0));
 await page.evaluate(() => document.getElementById('hint')?.remove());
-await shot('02-gate-ahead', await go(P.gate[0] - 10));
-await shot('03-gate-passed', await go(P.gate[0] + 0.5, 0.12));
+await shot('02-under-way', await go(40));
 await shot('05-wall-smash', await go(P.wall[0], 0.25));
 await shot('06-pad-ahead', await go(P.pad[0] - 14));
 await shot('07-boost', await go(P.pad[0] + 10, 0.6));

@@ -1,64 +1,63 @@
 import * as THREE from 'three';
-import { TileSet, place, kit, PALETTE, TILE, seeded, colorPicker } from './tiles.js';
+import { TileSet, place, seeded, colorPicker } from './tiles.js';
 
-// Checkpoints alternate: a glowing GATE (an arch of light-up tiles lining the
-// tunnel) and a smash-through WALL (real, full-size triangles filling the
-// tunnel, that bursts when he hits it). Both span the whole tunnel, so he can't miss one.
-// Each of the three checkpoints before a rainbow PAD lights a pip; with the third the
-// pad appears ahead, and driving over it starts the boost.
+// What's on the road: smash-through WALLS (real, full-size triangles filling the
+// tunnel, that burst when he hits one) and rainbow PADS (driving over one starts
+// the boost). Both span the whole road, so he can't miss one.
 
 // ---- the plan (pure data — the smoke test checks it) --------------------
-// at = { checkpoints, pads } for a level with its own (the barn: cfg.barn);
-// without `pads`, each pad comes padLead after its third checkpoint
+// at = { walls, pads }: how far along each one is (m)
 export function planCourse(cfg, at = cfg.course) {
-  const items = [];
-  at.checkpoints.forEach((s, i) => {
-    items.push({ kind: i % 2 === 0 ? 'gate' : 'wall', s, n: i + 1 });
-    if ((i + 1) % 3 === 0) items.push({ kind: 'pad', s: at.pads?.[(i + 1) / 3 - 1] ?? s + cfg.course.padLead, n: i + 1 });
-  });
-  return items.sort((a, b) => a.s - b.s);
+  return [
+    ...at.walls.map((s, i) => ({ kind: 'wall', s, n: i + 1 })),
+    ...at.pads.map((s, i) => ({ kind: 'pad', s, n: i + 1 })),
+  ].sort((a, b) => a.s - b.s);
 }
 
 // ---- the rules (pure logic — feed it how far the car's nose has got) ----
-// The pips count down to the next pad: they're full on the last checkpoint before it,
-// and that's when it appears. (With more than three before it, the first ones light
-// none; with fewer, he starts with some of them lit already.)
 export class CourseBrain {
-  constructor(items, need = 3) {
+  constructor(items, seen = 35) {
     this.items = items;
-    this.need = need;
+    this.seen = seen; // a pad pops up when he's this far from it (config: padSeen)
     this.reset();
   }
 
   reset() {
-    this.next = 0;
-    this.meter = 0;
-    this.padReady = null;
+    this.done = new Set(); // walls smashed, pads used
+    this.shown = new Set();
   }
 
-  // returns what just happened: gate / wall (with the new meter), reveal (a pad
-  // appeared), boost (a revealed pad was driven over)
+  // starting part way along: everything up to here is behind him
+  skipTo(front) { for (const it of this.items) if (it.s <= front) { this.done.add(it); this.shown.add(it); } }
+
+  // returns what just happened: reveal (a pad popped up ahead), wall (he's hit it),
+  // boost (he's on the pad)
   update(front) {
     const ev = [];
-    while (this.next < this.items.length && front >= this.items[this.next].s) {
-      const it = this.items[this.next++];
-      if (it.kind === 'pad') {
-        if (this.padReady === it) {
-          this.padReady = null;
-          this.meter = 0;
-          ev.push({ type: 'boost', item: it });
-        }
-        continue; // an un-earned pad isn't there at all
-      }
-      const left = this.items.slice(this.next).findIndex((p) => p.kind === 'pad'); // how many more before the next pad (-1: no more pads)
-      this.meter = left < 0 ? Math.min(this.need, this.meter + 1) : Math.max(0, this.need - left);
-      ev.push({ type: it.kind, item: it, meter: this.meter });
-      if (left === 0) {
-        this.padReady = this.items[this.next];
-        ev.push({ type: 'reveal', item: this.padReady });
-      }
+    for (const it of this.items) {
+      if (it.kind !== 'pad' || this.shown.has(it) || front < it.s - this.seen) continue;
+      this.shown.add(it);
+      if (front < it.s) ev.push({ type: 'reveal', item: it });
+    }
+    for (const it of this.items) {
+      if (this.done.has(it) || front < it.s) continue;
+      this.done.add(it);
+      ev.push({ type: it.kind === 'pad' ? 'boost' : 'wall', item: it });
     }
     return ev;
+  }
+
+  // the wall that's still standing nearest ahead of s (how far along it is, m; Infinity: none)
+  wallAhead(s) {
+    return this.items.find((it) => it.kind === 'wall' && it.s > s && !this.done.has(it))?.s ?? Infinity;
+  }
+  // …a racer he sent flying has gone through it. (null: it's down already. Two of them
+  // can go through at once)
+  smash(s) {
+    const item = this.items.find((it) => it.kind === 'wall' && it.s === s);
+    if (!item || this.done.has(item)) return null;
+    this.done.add(item);
+    return { type: 'wall', item };
   }
 }
 
@@ -81,24 +80,10 @@ export function wallTiles({ T, N, H }) {
   return { tiles, lean, y0: 0.04 };
 }
 
-// a gate's small tiles, up one wall of the A, over the top, down the other. They
-// stand out through the walls and only just poke inside (POKE m), so he can drive
-// right along the wall without touching one. (A creature's shape can bring its own gateTiles() and
-// wallTiles(), if it isn't an A-frame: the barn's does.)
-export function gateTiles({ H, lean, halfWidthAt }) {
-  const per = 5, size = 0.66, POKE = 0.1, out = (size / 2 - POKE) / Math.sin(lean), tiles = [];
-  for (const side of [1, -1])
-    for (let j = 0; j < per; j++) {
-      const y = 0.42 + j * ((H - 1.1) / (per - 1));
-      tiles.push({ x: side * (halfWidthAt(y) + out), y, roll: side * (Math.PI / 2 - lean), size });
-    }
-  tiles.push({ y: H - 0.55, roll: Math.PI / 4, size: size * 0.9 });
-  return tiles;
-}
+// (A creature's shape can bring its own wallTiles(), if it isn't an A-frame: the barn's does.)
 
 // ---- how they look --------------------------------------------------------
 const GRAV = 20;
-const GATE_IDLE = new THREE.Color(0x3a3f4f);
 
 function chevronArt() {
   const c = document.createElement('canvas');
@@ -150,7 +135,6 @@ export class Course {
     this.debrisRoot = new THREE.Group();
     scene.add(this.debrisRoot);
     this.sets = [];
-    this.gates = new Map();
     this.walls = new Map();
     this.pads = new Map();
 
@@ -160,15 +144,7 @@ export class Course {
       scene.add(nd);
       nd.updateMatrixWorld(true);
 
-      if (it.kind === 'gate') {
-        const set = new TileSet('sq', kit().glow.sq);
-        for (const g of shape.gateTiles?.() ?? gateTiles(shape)) set.add(nd, place(g), 0xffffff);
-        set.tiles.forEach((t) => t.base.copy(GATE_IDLE));
-        set.build(scene);
-        set.mesh.renderOrder = 2;
-        this.sets.push(set);
-        this.gates.set(it, { set, nd, lit: -1 });
-      } else if (it.kind === 'wall') {
+      if (it.kind === 'wall') {
         // each tile on its own node, so it can fly when the wall bursts
         const set = new TileSet('tri');
         const { tiles, lean, y0 } = shape.wallTiles?.(it, track) ?? wallTiles(shape);
@@ -216,12 +192,6 @@ export class Course {
   }
 
   reset() {
-    for (const g of this.gates.values()) {
-      g.lit = -1;
-      g.nd.scale.setScalar(1);
-      g.nd.updateMatrixWorld(true);
-      g.set.syncMatrices();
-    }
     for (const w of this.walls.values()) {
       w.burst = false;
       for (const p of w.pieces) {
@@ -238,8 +208,7 @@ export class Course {
 
   // react to a CourseBrain event; speed/forward of the car for the burst
   trigger(ev, t, speed, fwd) {
-    if (ev.type === 'gate') this.gates.get(ev.item).lit = t;
-    else if (ev.type === 'wall') this._burst(this.walls.get(ev.item), speed, fwd);
+    if (ev.type === 'wall') this._burst(this.walls.get(ev.item), speed, fwd);
     else if (ev.type === 'reveal') { const p = this.pads.get(ev.item); p.nd.visible = true; p.t = t; }
     else if (ev.type === 'boost') { const p = this.pads.get(ev.item); p.used = true; p.usedAt = t; }
   }
@@ -265,30 +234,6 @@ export class Course {
   }
 
   update(dt, t) {
-    // gates: a slow breathing shimmer while waiting, a rainbow chase when passed
-    for (const g of this.gates.values()) {
-      const n = g.set.tiles.length;
-      g.set.tiles.forEach((tile, i) => {
-        if (g.lit < 0) {
-          tile.glow = 0.25 + 0.2 * Math.sin(t * 3 + i * 0.5);
-          tile.tint = tile.tint ?? new THREE.Color(0xffffff);
-          tile.tint.setHSL(0.6, 0.3, 0.75);
-        } else {
-          const age = t - g.lit;
-          tile.glow = age < 1.6 ? 1 : 0.8;
-          (tile.tint ??= new THREE.Color()).setHSL(((i / n) - t * (age < 1.6 ? 1.6 : 0.3)) % 1 + 1, 1, 0.6);
-        }
-      });
-      // passing through makes the whole arch swell for a moment
-      const pop = g.lit >= 0 ? 1 + 0.18 * Math.max(0, 1 - (t - g.lit) * 2.5) : 1;
-      if (pop !== g.nd.scale.x) {
-        g.nd.scale.setScalar(pop);
-        g.nd.updateMatrixWorld(true);
-        g.set.syncMatrices();
-      }
-      g.set.syncColors();
-    }
-
     // flying wall pieces: arc, tumble, bounce, settle, shrink away
     for (const w of this.walls.values()) {
       if (!w.burst) continue;

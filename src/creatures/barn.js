@@ -38,7 +38,7 @@ export const BRIDGE = 3;                          // the drawbridge is this many
 // how far open the doors are when he's at s (radians): all the way well before he can see round the last bend
 export const doorsOpen = (s, m) => D(112) * smooth(m.door - 75, m.door - 35, s);
 
-// The road's cross-section, for the rider and the checkpoints: it's open, so he's
+// The road's cross-section, for the rider and the walls: it's open, so he's
 // kept to the road itself. A wall across it is two rows of triangles, widening
 // as the fence does; the window's is the whole hexagon.
 export function barnShape(cfg) {
@@ -52,15 +52,6 @@ export function barnShape(cfg) {
   return {
     T, N: 2, b, H, clear: 0.05, halfWidthAt: () => b,
     wallTiles: (item, track) => ({ tiles: rows(item.s === track.marks.window ? [2, 3, -4, -3] : [2, 3]), lean: 0, y0: 0.04 }),
-    gateTiles() { // straight sides just off the road's edges and a peaked top, like the barn itself
-      const out = [], size = 1.05, eave = 3.7, peak = 6.2, x = b + 0.55, slant = Math.atan2(peak - eave, x);
-      for (const side of [1, -1]) {
-        for (let j = 0; j < 3; j++) out.push({ x: side * x, y: 0.6 + j * 1.2, size });
-        for (let j = 0; j < 3; j++) { const k = (j + 0.6) / 3.4; out.push({ x: side * x * (1 - k), y: eave + (peak - eave) * k, roll: -side * slant, size }); }
-      }
-      out.push({ x: 0, y: peak + 0.1, roll: Math.PI / 4, size });
-      return out;
-    },
   };
 }
 
@@ -221,7 +212,7 @@ export function layoutBarn(track, cfg) {
 
   // ---- the road, its fence, and the trestle under the ramp ---------------------------
   const pick = colorPicker(seeded(25)), rail = colorPicker(seeded(26)), splay = D(c.fenceSplay);
-  const checks = [...c.checkpoints, m.door - 1];
+  const checks = [...c.walls, m.door - 1];
   const n = Math.round((m.finish + T - m.mouth) / T), segs = [];
   const layer = new Tiler(bridge, T), hinge = new THREE.Object3D(), bridgeAt = m.mouth + BRIDGE * T;
   { const nd = new THREE.Object3D(); track.frame(bridgeAt, nd); root.add(nd); nd.add(hinge); }
@@ -237,7 +228,7 @@ export function layoutBarn(track, cfg) {
     (up ? layer : paver).panel(nd, frameOf(v3(-T, 0.02 + 0.02 * (i % 2), -T / 2), ACROSS, ALONG), s).sq(0, 0, a).sq(1, 0, b);
     last = [a, b];
     segs.push({ nd, s, i });
-    if (checks.some((q) => Math.abs(q - s) < T * 0.75)) continue; // no fence through a gate, a wall or a doorway
+    if (checks.some((q) => Math.abs(q - s) < T * 0.75)) continue; // no fence through a wall or a doorway
     for (const side of [1, -1])
       (up ? mover : tiler).panel(nd, frameOf(v3(side * T, 0.02, -T / 2), ALONG, v3(side * Math.sin(splay), Math.cos(splay), 0)), s).tri(0, 0, rail());
   }

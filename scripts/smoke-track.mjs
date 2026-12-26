@@ -92,19 +92,16 @@ const standing = tiles.filter((t) => Math.max(...t.pts.map((p) => p.y)) > 0.3), 
 const items = planCourse(CFG, o), walls = items.filter((i) => i.kind === 'wall').map((i) => i.s);
 {
   const cps = items.filter((i) => i.kind !== 'pad'), pads = items.filter((i) => i.kind === 'pad');
-  check('checkpoints alternate gate, wall, gate…', cps.every((x, i) => x.kind === (i % 2 ? 'wall' : 'gate')), cps.map((x) => `${x.kind[0]}${x.s}`).join(' '));
-  check('each pad sits after its 3rd checkpoint, with a moment to see what is next', pads.every((p) => { const n = cps.find((x) => x.s > p.s); return cps.filter((x) => x.s < p.s).length % 3 === 0 && (!n || n.s - p.s >= 20); }), pads.map((p) => p.s).join(', '));
+  check('three walls to smash and two boost pads', cps.length === 3 && pads.length === 2, items.map((x) => `${x.kind} ${x.s}`).join(', '));
+  check('…and after each pad, a moment to see what is next', pads.every((p) => cps.every((x) => x.s < p.s || x.s - p.s >= 20)));
   // (his run-out past the finish goes over the start again: nothing may be standing there)
   check('nothing stands in the last stretch, where he slows down over the start again', items.every((i) => i.s > m.end - m.lap + 5), `first at ${items[0].s} m, he may roll on to ${(m.end - m.lap).toFixed(0)}`);
-  const seen = [], brain = new CourseBrain(items);
-  for (let s = 0; s < m.end; s += 0.5) for (const ev of brain.update(s)) seen.push(ev.type[0] + (ev.meter ?? ''));
+  const seen = [], brain = new CourseBrain(items, CFG.course.padSeen);
+  for (let s = 0; s < m.end; s += 0.5) for (const ev of brain.update(s)) seen.push(ev.type);
   checkWeave(check, { track, items, shape, cam: c, cfg: CFG, vehicles: VEHICLES });
-  check('the rules pay out in order', seen.join(' ') === 'g1 w2 g3 r b w1 g2 w3 r b', seen.join(' '));
+  check('each pad pops up ahead of him, and then boosts him', seen.join(' ') === 'wall reveal boost wall wall reveal boost', seen.join(' '));
   const h = (Math.sqrt(3) / 2) * o.tile, W = shape.wallTiles(), wide = 2 * Math.max(...W.tiles.map((t) => Math.abs(t.x)));
   check("the walls reach right across the road, so he can't miss", wide >= 2 * shape.b - 0.01, `${wide.toFixed(1)} m of ${2 * shape.b}`);
-  const gate = shape.gateTiles(), lane = Math.max(...H.field.map((r) => Math.abs(r.lane)));
-  const low = Math.min(...gate.filter((g) => Math.abs(g.x) - g.size < lane + 1).map((g) => g.y - g.size * 0.71));
-  check('…and the gates clear the horses galloping through', low > H.size * 1.1 + H.bound && Math.min(...gate.map((g) => Math.abs(g.x) + (g.y > 4 ? 99 : 0))) > lane + 1.5, `${low.toFixed(1)} m high over the outside lane, a horse is ${H.size}`);
   // jumping: every hoof is over the top of the wall for as long as any of the horse is
   const long = Math.max(...L.herd.map((a) => Math.max(a.front, a.back)));
   // (smash: how far short of the wall the first horse is when he smashes it)
@@ -294,7 +291,7 @@ for (let seed = 1; seed <= 12; seed++) STYLES[`toddler ${seed}`] = () => { const
   r.reset(m.finish - 40); r.throttle = true; r.startBoost();
   for (let i = 0; i < 60; i++) { r.update(DT); r.pedal(); }
   for (let n = 0; r.speed > 0 && n < 1200; n++) { r.update(DT); r.pedal(); }
-  check('a tapped boost across the finish stops before the road does anything new', r.s < m.end - 3 && r.s - m.lap + CFG.finish.camDist + 2 < items[0].s, `stopped ${(r.s - m.finish).toFixed(0)} m past the line, ${(items[0].s - r.s + m.lap).toFixed(0)} m short of the first gate`);
+  check('a tapped boost across the finish stops before the road does anything new', r.s < m.end - 3 && r.s - m.lap + CFG.finish.camDist + 2 < items[0].s, `stopped ${(r.s - m.finish).toFixed(0)} m past the line, ${(items[0].s - r.s + m.lap).toFixed(0)} m short of the first wall`);
 }
 
 // ---- the statue ----------------------------------------------------------------------

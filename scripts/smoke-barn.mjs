@@ -141,22 +141,20 @@ const named = (t) => (t.animal ? `the ${t.animal.kind}` : `${t.part} ${t.name}`)
 // ---- the window, the doors, the walls --------------------------------------------
 {
   const items = planCourse(CFG, CFG.barn), cps = items.filter((i) => i.kind !== 'pad'), pads = items.filter((i) => i.kind === 'pad');
-  check('checkpoints alternate gate, wall, gate…', cps.every((x, i) => x.kind === (i % 2 ? 'wall' : 'gate')), cps.map((x) => `${x.kind[0]}${x.s}`).join(' '));
+  check('three walls to smash and two boost pads', cps.length === 3 && pads.length === 2, items.map((x) => `${x.kind} ${x.s}`).join(', '));
   const window = cps.find((x) => x.s === m.window);
   check('the window is one of the smash walls', window?.kind === 'wall');
   // the first boost: on the ramp, right before the first wall, and long enough to take him through the window
-  const [first, second] = pads, wall = cps.find((x) => x.kind === 'wall'), before = cps.filter((x) => x.s < first.s).at(-1);
+  const [first, second] = pads, wall = cps.find((x) => x.kind === 'wall');
   check('the first boost is on the ramp, right before the first wall he breaks through', pads.length === 2 && first.s > m.mouth + BRIDGE * P.T + 3 && wall.s < m.window && wall.s - first.s === 20 && !cps.some((x) => x.s > first.s && x.s < wall.s), `pad ${first.s} m, wall ${wall.s} m, window ${m.window} m`);
-  check('…with a moment to see it coming, once the gate before it brings it out', first.s - before.s >= 15, `${first.s - before.s} m`);
   { const r = new Rider(track, CFG, 0); r.reset(first.s); r.speed = CFG.cruise; r.startBoost(); while (r.s < m.window) r.update(DT); check('…and he is still in it when he crashes in through the window', r.boostT > 0.5, `${r.boostT.toFixed(1)} s of it left`); }
   // the second: once he's gone past the horse. (Past = it has left the screen of a phone held upright)
   { const horse = L.herd.find((a) => a.kind === 'horse'), half = Math.atan(Math.tan(THREE.MathUtils.degToRad(CFG.cam.fovPortrait / 2)) * (412 / 860)), cam = V(), look = V(); let gone = 0;
     for (let s = 496; s < m.door; s += 0.5) { track.toWorld(s - c.dist, 0, 0, cam); track.toWorld(s + c.lookAhead, 0, 0, look); const a = Math.atan2(horse.x - cam.x, horse.z + P.front - cam.z) - Math.atan2(look.x - cam.x, look.z - cam.z); if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < half) gone = s; }
     check('the second boost is right after he passes the horse, and before the doors', second.s > gone && second.s - gone < 12 && second.s < m.door - 30 && !cps.some((x) => x.s > second.s), `the horse leaves the screen at ${gone} m, pad ${second.s} m, doors ${m.door.toFixed(0)} m`); }
-  const seen = [], brain = new CourseBrain(items);
-  for (let s = 0; s < m.end; s += 0.5) for (const ev of brain.update(s)) seen.push(ev.type[0] + (ev.meter ?? ''));
-  // (the pips are full whenever a boost is waiting: at once for the first; for the second, with the last three before it)
-  check('the rules pay out in order', seen.join(' ') === 'g3 r b w0 g0 w1 g2 w3 r b', seen.join(' '));
+  const seen = [], brain = new CourseBrain(items, CFG.course.padSeen);
+  for (let s = 0; s < m.end; s += 0.5) for (const ev of brain.update(s)) seen.push(ev.type);
+  check('each pad pops up ahead of him, and then boosts him', seen.join(' ') === 'reveal boost wall wall wall reveal boost', seen.join(' '));
   checkWeave(check, { track, items, shape, cam: c, cfg: CFG, vehicles: VEHICLES });
 
   // the window's triangles fill exactly the hole left in the front wall
